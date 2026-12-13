@@ -1,0 +1,204 @@
+[
+  {
+    "id": "armadillidium-vulgare",
+    "commonName": "Common Pill Woodlouse",
+    "scientificName": "Armadillidium vulgare",
+    "authorship": "(Latreille, 1804)",
+    "category": "isopods",
+    "taxonomicStatus": "accepted",
+    "taxonomicNote": "Formally described terrestrial isopod crustacean.",
+    "taxonomy": "Animalia › Arthropoda › Malacostraca › Isopoda › Armadillidiidae",
+    "inatTaxonId": 56083,
+    "gbifKey": 2207807,
+    "available": true,
+    "modelUrl": null,
+    "rigType": "armadillidium-vulgare",
+    "fallbackArchetype": "isopod",
+    "anatomy": "7 movable pereonites, 5 pleonites with flush truncated uropods, 14 jointed legs (7 pairs), and 1 prominent pair of bent antennae; metachronal wave gait.",
+    "targetSize": 0.95,
+    "groundOffset": 0,
+    "modelYawOffset": 0,
+    "walkSpeed": 0.22,
+    "habitat": "Damp terrestrial leaf litter, decaying wood, limestone-rich soils, and shaded crevices across temperate Europe (introduced worldwide).",
+    "summary": "A classic terrestrial crustacean capable of rolling into a tight protective sphere (conglobation) when disturbed. Feeds primarily on decaying leaf litter, fungi, and dead plant matter, playing a key decomposer role in bioactive soils.",
+    "specialistSources": [
+      {
+        "label": "Catalogue of Life / GBIF",
+        "url": "https://www.gbif.org/species/2207807"
+      },
+      {
+        "label": "Schmalfuss World Catalog of Terrestrial Isopods (ITIS)",
+        "url": "https://www.itis.gov/servlet/SingleRpt/SingleRpt?search_topic=TSN&search_value=596241"
+      },
+      {
+        "label": "BugGuide",
+        "url": "https://bugguide.net/node/view/14019"
+      },
+      {
+        "label": "iNaturalist",
+        "url": "https://www.inaturalist.org/taxa/56083-Armadillidium-vulgare"
+      }
+    ]
+  },
+  {
+    "id": "coccinella-septempunctata",
+    "commonName": "Seven-spot Ladybug",
+    "scientificName": "Coccinella septempunctata",
+    "authorship": "Linnaeus, 1758",
+    "category": "beetles",
+    "taxonomicStatus": "accepted",
+    "taxonomicNote": "Formally described coccinellid beetle.",
+    "taxonomy": "Animalia › Arthropoda › Insecta › Coleoptera › Coccinellidae",
+    "inatTaxonId": 51702,
+    "gbifKey": 1043188,
+    "available": true,
+    "modelUrl": null,
+    "rigType": "coccinella-septempunctata",
+    "fallbackArchetype": "ladybug",
+    "anatomy": "Domed red-orange elytra with authentic 1–4–2 seven-spot pattern, black pronotum with pale anterolateral corners, 6 black thoracic legs, and short clubbed antennae; alternating tripod gait.",
+    "targetSize": 0.62,
+    "groundOffset": 0,
+    "modelYawOffset": 0,
+    "walkSpeed": 0.18,
+    "habitat": "Sunlit meadows, woodland edges, gardens, and herbaceous plants wherever aphid prey are abundant (Palearctic; introduced to North America).",
+    "summary": "Recognizable by its domed red-orange elytra bearing seven crisp black spots (three on each wing cover and one shared behind the pronotum). Both adults and larvae are voracious predators of soft-bodied aphids.",
+    "specialistSources": [
+      {
+        "label": "Catalogue of Life / GBIF",
+        "url": "https://www.gbif.org/species/1043188"
+      },
+      {
+        "label": "BugGuide",
+        "url": "https://bugguide.net/node/view/3543"
+      },
+      {
+        "label": "iNaturalist",
+        "url": "https://www.inaturalist.org/taxa/51702-Coccinella-septempunctata"
+      }
+    ]
+  },
+  {
+    "id": "cubaris-rubber-ducky",
+    "commonName": "Rubber Ducky Isopod",
+    "scientificName": "Cubaris",
+    "authorship": "sp. \"Rubber Ducky\" (undescribed trade taxon)",
+    "category": "isopods",
+    "taxonomicStatus": "undescribed-trade-taxon",
+    "taxonomicNote": "Undescribed trade taxon (genus Cubaris). Hobbyist morphs like \"Rubber Ducky\" are not yet formally assigned a species binomial in scientific literature.",
+    "taxonomy": "Animalia › Arthropoda › Malacostraca › Isopoda › Armadillidae",
+    "inatTaxonId": 325702,
+    "gbifKey": 2204037,
+    "available": false,
+    "modelUrl": null,
+    "fallbackArchetype": "isopod",
+    "targetSize": 0.85,
+    "groundOffset": 0,
+    "habitat": "Humid limestone caves and decaying tropical forest leaf litter (Thailand).",
+    "summary": "A limestone-associated Cubaris isopod famous for its yellow cephalon and slate-grey carapace. Unlike temperate woodlice, it thrives in warm, high-humidity tropical karst microhabitats.",
+    "specialistSources": [
+      {
+        "label": "Catalogue of Life / GBIF (Genus Cubaris)",
+        "url": "https://www.gbif.org/species/2204037"
+      },
+      {
+        "label": "iNaturalist (Genus Cubaris)",
+        "url": "https://www.inaturalist.org/taxa/325702-Cubaris"
+      }
+    ]
+  },
+  {
+    "id": "hymenopus-coronatus",
+    "commonName": "Orchid Mantis",
+    "scientificName": "Hymenopus coronatus",
+    "authorship": "(Olivier, 1792)",
+    "category": "mantises",
+    "taxonomicStatus": "accepted",
+    "taxonomicNote": "Formally described hymenopodid mantis.",
+    "taxonomy": "Animalia › Arthropoda › Insecta › Mantodea › Hymenopodidae",
+    "inatTaxonId": 122248,
+    "gbifKey": 1406359,
+    "available": false,
+    "modelUrl": null,
+    "fallbackArchetype": "mantis",
+    "targetSize": 1.0,
+    "groundOffset": 0,
+    "habitat": "Humid Southeast Asian rainforest understory and flowering shrubs.",
+    "summary": "A flower-mimicking ambush predator whose broadened petal-like femora and pale pink-and-cream coloration attract pollinating insects directly within striking range.",
+    "specialistSources": [
+      {
+        "label": "Catalogue of Life / GBIF",
+        "url": "https://www.gbif.org/species/1406359"
+      },
+      {
+        "label": "iNaturalist",
+        "url": "https://www.inaturalist.org/taxa/122248-Hymenopus-coronatus"
+      }
+    ]
+  },
+  {
+    "id": "phidippus-audax",
+    "commonName": "Bold Jumping Spider",
+    "scientificName": "Phidippus audax",
+    "authorship": "(Hentz, 1845)",
+    "category": "spiders",
+    "taxonomicStatus": "accepted",
+    "taxonomicNote": "Formally described salticid jumping spider.",
+    "taxonomy": "Animalia › Arthropoda › Arachnida › Araneae › Salticidae",
+    "inatTaxonId": 53809,
+    "gbifKey": 5173155,
+    "available": false,
+    "modelUrl": null,
+    "fallbackArchetype": "spider",
+    "targetSize": 0.7,
+    "groundOffset": 0,
+    "habitat": "Sunny woodland edges, meadows, and warm bark crevices (North America).",
+    "summary": "Diurnal jumping spider easily recognized by its iridescent metallic-green chelicerae and crisp white-or-orange abdominal spots. Hunts visually with large forward-facing principal eyes rather than building capture webs.",
+    "specialistSources": [
+      {
+        "label": "World Spider Catalog (NMBE)",
+        "url": "https://wsc.nmbe.ch/species/31618"
+      },
+      {
+        "label": "BugGuide",
+        "url": "https://bugguide.net/node/view/2006"
+      },
+      {
+        "label": "Catalogue of Life / GBIF",
+        "url": "https://www.gbif.org/species/5173155"
+      },
+      {
+        "label": "iNaturalist",
+        "url": "https://www.inaturalist.org/taxa/53809-Phidippus-audax"
+      }
+    ]
+  },
+  {
+    "id": "cornu-aspersum",
+    "commonName": "Garden Snail",
+    "scientificName": "Cornu aspersum",
+    "authorship": "(O. F. Müller, 1774)",
+    "category": "snails",
+    "taxonomicStatus": "accepted",
+    "taxonomicNote": "Formally described terrestrial pulmonate gastropod.",
+    "taxonomy": "Animalia › Mollusca › Gastropoda › Stylommatophora › Helicidae",
+    "inatTaxonId": 480299,
+    "gbifKey": 4564042,
+    "available": false,
+    "modelUrl": null,
+    "fallbackArchetype": "snail",
+    "targetSize": 0.75,
+    "groundOffset": 0,
+    "habitat": "Damp temperate gardens, hedgerows, mossy stone walls, and leaf litter.",
+    "summary": "A terrestrial air-breathing land snail with a patterned brown-and-cream spiral shell. Most active during humid twilight hours, scraping algae, fungi, and soft plant matter with its toothed radula.",
+    "specialistSources": [
+      {
+        "label": "Catalogue of Life / GBIF",
+        "url": "https://www.gbif.org/species/4564042"
+      },
+      {
+        "label": "iNaturalist",
+        "url": "https://www.inaturalist.org/taxa/480299-Cornu-aspersum"
+      }
+    ]
+  }
+]

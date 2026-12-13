@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Terrario — 3D Bioactive Terrarium</title>
+  </head>
+  <body>
+    <div id="app">
+      <!-- Full-Viewport 3D Macro Terrarium Canvas -->
+      <div id="canvas-stage" aria-label="3D Sunlit Macro Terrarium"></div>
+
+      <!-- Top Floating Tumblr-Style Header -->
+      <header class="hud-top">
+        <div class="hud-pill hud-brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <div class="brand-text">
+            <h1 id="terrarium-title">mari's moss tank</h1>
+            <span id="terrarium-meta" class="meta-line">by mari • 2 specimens</span>
+          </div>
+          <span id="mode-badge" class="mode-badge">Public View</span>
+        </div>
+
+        <div class="hud-actions">
+          <button id="toggle-mode-btn" type="button" class="game-btn">
+            Switch to Owner Mode
+          </button>
+          <button id="copy-share-btn" type="button" class="game-btn">
+            Copy Share Link
+          </button>
+          <button id="new-terrarium-btn" type="button" class="game-btn">
+            + New Terrarium
+          </button>
+          <button id="toggle-dof-btn" type="button" class="game-btn game-btn-subtle" aria-pressed="true">
+            DoF: On
+          </button>
+          <button id="open-search-btn" type="button" class="game-btn game-btn-primary">
+            + Search Specimens
+          </button>
+        </div>
+      </header>
+
+      <!-- Bottom Quick-Pick & Controls Hint Bar -->
+      <footer class="hud-bottom">
+        <div id="specimen-dock" class="specimen-dock" aria-label="Specimens in this terrarium"></div>
+        <div class="hud-hint game-chip">
+          Drag to peek • Scroll to zoom • Click any critter to open its Field Card
+        </div>
+      </footer>
+
+      <!-- Toast Notification -->
+      <div id="toast" class="game-toast hidden" role="status"></div>
+
+      <!-- Slide-Over Search & Starter Catalog Drawer -->
+      <aside id="search-drawer" class="drawer hidden" aria-label="Search verified specimens">
+        <div class="drawer-header">
+          <div>
+            <h2>Specimen Database</h2>
+            <p class="drawer-sub">Verified adult invertebrates — no unlock gates.</p>
+          </div>
+          <button id="close-search-btn" type="button" class="icon-btn" aria-label="Close search">✕</button>
+        </div>
+
+        <form id="search-form" class="search-bar-wrap">
+          <input
+            id="search-input"
+            type="search"
+            placeholder="Search common or scientific name (e.g. ladybug, mantis, Cubaris)..."
+            autocomplete="off"
+          />
+          <button type="submit" class="game-btn game-btn-primary">Search</button>
+        </form>
+
+        <div id="category-pills" class="category-pills" role="tablist" aria-label="Filter by taxonomic group">
+          <button type="button" data-cat="all" class="cat-pill active">All</button>
+          <button type="button" data-cat="isopods" class="cat-pill">Isopods</button>
+          <button type="button" data-cat="beetles" class="cat-pill">Beetles</button>
+          <button type="button" data-cat="mantises" class="cat-pill">Mantises</button>
+          <button type="button" data-cat="spiders" class="cat-pill">Spiders</button>
+          <button type="button" data-cat="snails" class="cat-pill">Snails</button>
+          <button type="button" data-cat="butterflies" class="cat-pill">Butterflies</button>
+        </div>
+
+        <div id="search-status" class="search-status"></div>
+        <div id="search-results" class="search-results"></div>
+      </aside>
+
+      <!-- Verified Specimen Field Card Modal -->
+      <div id="field-modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="fc-common-name">
+        <div class="field-card">
+          <div class="fc-head">
+            <div>
+              <div class="fc-title-row">
+                <h2 id="fc-common-name">Specimen</h2>
+                <span id="fc-status-pill" class="fc-pill">Adult Specimen</span>
+              </div>
+              <p id="fc-scientific" class="fc-scientific"></p>
+              <p id="fc-taxonomy" class="fc-taxonomy"></p>
+            </div>
+            <button id="fc-close-btn" type="button" class="icon-btn" aria-label="Close Field Card">✕</button>
+          </div>
+
+          <div class="fc-body">
+            <!-- Photo & Attribution -->
+            <div class="fc-photo-row">
+              <div id="fc-photo-wrap" class="fc-photo-wrap">
+                <img id="fc-photo" alt="" class="hidden" />
+                <div id="fc-photo-empty" class="fc-photo-empty">No Creative Commons photo available</div>
+              </div>
+              <div class="fc-summary-col">
+                <p id="fc-photo-credit" class="fc-credit"></p>
+                <p id="fc-taxonomic-note" class="fc-taxonomic-note hidden"></p>
+                <p id="fc-anatomy-note" class="fc-taxonomic-note hidden"></p>
+                <p id="fc-summary" class="fc-summary"></p>
+              </div>
+            </div>
+
+            <!-- Owner's Speech-Bubble Note (when viewing a placed specimen) -->
+            <div id="fc-keeper-section" class="fc-box fc-note-box hidden">
+              <div class="fc-box-head">
+                <span>Keeper's Note</span>
+                <span id="fc-keeper-mode-label" class="fc-small-muted"></span>
+              </div>
+              <p id="fc-note-readonly" class="fc-quote"></p>
+              <div id="fc-note-editor" class="fc-editor hidden">
+                <div class="fc-editor-row">
+                  <label>
+                    Nickname
+                    <input id="fc-nickname-input" type="text" maxlength="28" placeholder="e.g. Theo" />
+                  </label>
+                </div>
+                <label>
+                  Keeper note
+                  <textarea id="fc-note-input" rows="2" maxlength="140" placeholder="e.g. that's my favorite!"></textarea>
+                </label>
+                <div class="fc-editor-actions">
+                  <button id="fc-remove-specimen-btn" type="button" class="game-btn game-btn-danger">Remove from Tank</button>
+                  <button id="fc-save-note-btn" type="button" class="game-btn game-btn-primary">Save Note</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action bar for catalog/search species not yet in tank -->
+            <div id="fc-add-section" class="fc-box fc-add-box hidden">
+              <div id="fc-add-available-wrap" class="fc-add-row hidden">
+                <span>3D model ready! Add this adult specimen to your terrarium.</span>
+                <button id="fc-add-to-tank-btn" type="button" class="game-btn game-btn-primary">+ Add to Terrarium</button>
+              </div>
+              <div id="fc-add-unavailable-wrap" class="fc-add-row hidden">
+                <span><strong>3D Specimen Coming Soon</strong> — this verified species is readable in the archive, and its 3D model isn't built yet.</span>
+              </div>
+            </div>
+
+            <!-- Habitat & Ecology -->
+            <div class="fc-box">
+              <div class="fc-box-head">
+                <span>Habitat &amp; Ecology</span>
+                <span class="fc-small-muted">Future: match terrarium biome to habitat</span>
+              </div>
+              <p id="fc-habitat" class="fc-habitat"></p>
+            </div>
+
+            <!-- Verified Sources (separated by authority vs community summary) -->
+            <div class="fc-box">
+              <div class="fc-box-head">
+                <span>Verified Sources</span>
+                <span id="fc-source-badge" class="fc-small-muted"></span>
+              </div>
+              <div id="fc-sources-list" class="fc-sources-list"></div>
+              <p id="fc-community-note" class="fc-community-note hidden"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- New Terrarium Modal -->
+      <div id="new-modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="new-modal-title">
+        <div class="field-card field-card-sm">
+          <div class="fc-head">
+            <h2 id="new-modal-title">Create Your Own Terrarium</h2>
+            <button id="new-close-btn" type="button" class="icon-btn" aria-label="Close">✕</button>
+          </div>
+          <form id="new-terrarium-form" class="fc-body">
+            <p class="fc-summary">
+              Zero-account Tumblr style: you'll get a permanent public share URL plus a private owner edit token saved in this browser.
+            </p>
+            <div class="fc-editor">
+              <label>
+                Terrarium Title
+                <input id="new-title-input" type="text" required maxlength="60" placeholder="e.g. sunny pillbug corner" />
+              </label>
+              <label>
+                Your Keeper Name
+                <input id="new-owner-input" type="text" required maxlength="32" placeholder="e.g. mari" />
+              </label>
+              <label>
+                Short Bio (optional)
+                <input id="new-bio-input" type="text" maxlength="180" placeholder="Collecting favorite beetles and isopods" />
+              </label>
+              <div class="fc-editor-actions">
+                <button type="submit" class="game-btn game-btn-primary">Create Terrarium</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
