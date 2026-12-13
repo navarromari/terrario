@@ -340,10 +340,10 @@ function advanceWanderSteering(rig, dt, otherRigs, { yawRate, minAlign, defaultT
     const ox = rig.pos.x - oPos.x;
     const oz = rig.pos.z - oPos.z;
     const d = Math.hypot(ox, oz);
-    if (d > 0.001 && d < 0.95) {
-      const push = (0.95 - d) / 0.95;
-      sepX += (ox / d) * push * 0.9;
-      sepZ += (oz / d) * push * 0.9;
+    if (d > 0.001 && d < 1.15) {
+      const push = (1.15 - d) / 1.15;
+      sepX += (ox / d) * push * 1.3;
+      sepZ += (oz / d) * push * 1.3;
     }
   }
 
@@ -370,7 +370,8 @@ function advanceWanderSteering(rig, dt, otherRigs, { yawRate, minAlign, defaultT
 
     const nextX = rig.pos.x + Math.sin(rig.yaw) * step;
     const nextZ = rig.pos.z + Math.cos(rig.yaw) * step;
-    if (!rig.walkZone || rig.walkZone.isWalkable(nextX, nextZ)) {
+    const currGroundY = rig.sampleGroundY(rig.pos.x, rig.pos.z);
+    if (!rig.walkZone || rig.walkZone.isWalkable(nextX, nextZ, currGroundY)) {
       rig.pos.x = nextX;
       rig.pos.z = nextZ;
       return true;

@@ -584,14 +584,13 @@ fcAddToTankBtn.addEventListener('click', async () => {
   }
   state.ownerMode = true;
 
-  const side = Math.random() < 0.5 ? -1 : 1;
   const newInstance = {
     instanceId: 'spec-' + Math.random().toString(36).slice(2, 10),
     speciesId: item.id,
     nickname: item.commonName.split(' ').pop(),
     note: `verified ${item.scientificName}!`,
-    x: side * (2.6 + Math.random() * 1.45),
-    z: 0.75 + Math.random() * 1.05,
+    x: -3.1 + Math.random() * 6.2,
+    z: -0.6 + Math.random() * 2.2,
     rotationY: (Math.random() - 0.5) * 1.4
   };
   const ok = await saveTerrariumChanges([...state.terrarium.specimens, newInstance]);

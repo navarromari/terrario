@@ -1,6 +1,6 @@
 # Credits & Attribution Ledger
 
-This project tracks all open-source libraries, game-dev techniques, 3D model generators, and scientific/biodiversity data authorities used to build the 3D Sunlit Macro Terrarium.
+This project tracks all open-source libraries, game-dev techniques, 3D model generators, and scientific/biodiversity data authorities used to build **Terrario**.
 
 ---
 
@@ -17,8 +17,12 @@ This project tracks all open-source libraries, game-dev techniques, 3D model gen
 - **Vite** — Evan You and Vite contributors (MIT License)
   - Lean frontend bundler and dev server.
   - Source: <https://vite.dev/>
-- **Bioactive Glass Terrarium & Substrate Cross-Section Techniques**
-  - Procedural canvas-generated bioactive substrate cross-section (drainage river pebbles, charcoal separation stratum, organic humus soil with branching roots, and mossy top rim), translucent condensation-droplet side panes, animated pond ripples/two-tier waterfall ribbons, and procedural pinnate ferns/Fittonia/woodland flora rendered strictly in Three.js (zero external asset bloat on disk).
+- **Hybrid Sculpted 3D Terrarium, Shaders & Tripo Studio Props**
+  - **Tripo Studio** (`smart_mesh` Nexus v2.0, `delight: true`, meshopt-compressed static `.glb`s) used strictly for sculpted static diorama props (`public/props/cork-hide.glb`, `public/props/slate-shelter.glb`, `public/props/spiderwood-branch.glb`).
+  - **meshoptimizer (`MeshoptDecoder`)** — Arseny Kapoulkine (`zeux/meshoptimizer`, MIT License, bundled via Three.js addons) used for compact `.glb` mesh decompression (<https://github.com/zeux/meshoptimizer>).
+  - **Three.js Addons & Post-Processing:** `GLTFLoader`, `GTAOPass` (Ground-Truth Ambient Occlusion contact shadows), `UnrealBloomPass`, `BokehPass`, and `OutputPass`.
+  - **Custom GLSL Shaders & Climbing:** 12-layer normal-offset **shell-textured cushion moss shader** (`InstancedMesh`) and **interactive bug-bending grass/sprout vertex shader** (`uBugPositions` radial displacement), inspired by stylized diorama/nature workflows (**Sbug Games** *Isopod*, **Pounce Light** *Tiny Glade*, **Young Horses** *Bugsnax*), paired with multi-surface `Raycaster` slope-limited 3D climbing over sculpted bark & slate props.
+  - **iOS Liquid Glass-Inspired HUD:** Frosted `backdrop-filter` blur/saturation capsules with top specular highlights and aqua sea-glass bevels in `src/style.css`.
   - Optional future photogrammetry soil/bark packs: **Poly Haven** (CC0 Public Domain, <https://polyhaven.com/textures>).
 
 ---

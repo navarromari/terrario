@@ -104,8 +104,8 @@ function ensureTerrariumsFile() {
             speciesId: 'armadillidium-vulgare',
             nickname: 'Roly',
             note: 'scuttling around the warm sunlit soil',
-            x: -3.15,
-            z: 1.55,
+            x: -1.25,
+            z: 0.72,
             rotationY: 0.75
           },
           {
@@ -113,8 +113,8 @@ function ensureTerrariumsFile() {
             speciesId: 'coccinella-septempunctata',
             nickname: 'Theo',
             note: "that's my favorite!",
-            x: 3.15,
-            z: 1.52,
+            x: 1.25,
+            z: 0.65,
             rotationY: -0.75
           }
         ]
@@ -439,8 +439,8 @@ async function handleApi(req, res, urlObj) {
               speciesId: 'armadillidium-vulgare',
               nickname: 'Pip',
               note: 'settling into the warm soil!',
-              x: -3.15,
-              z: 1.55,
+              x: -1.25,
+              z: 0.65,
               rotationY: 0.75
             }
           ]
@@ -494,8 +494,8 @@ async function handleApi(req, res, urlObj) {
             speciesId: sp.speciesId,
             nickname: String(sp.nickname || '').trim().slice(0, 28),
             note: String(sp.note || '').trim().slice(0, 140),
-            x: Math.max(-4.7, Math.min(4.7, Number(sp.x) || 0)),
-            z: Math.max(-2.0, Math.min(2.3, Number(sp.z) || 0)),
+            x: Math.max(-3.6, Math.min(3.6, Number(sp.x) || 0)),
+            z: Math.max(-1.7, Math.min(2.0, Number(sp.z) || 0)),
             rotationY: Number(sp.rotationY) || 0
           }));
       }
