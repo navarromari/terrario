@@ -127,7 +127,9 @@ class IKLeg {
     if (leadVecWorld) {
       worldTarget.add(leadVecWorld);
     }
-    worldTarget.y = sampleGroundY(worldTarget.x, worldTarget.z);
+    const parentGroundY = sampleGroundY(parentObj.position.x, parentObj.position.z);
+    const rawFootY = sampleGroundY(worldTarget.x, worldTarget.z);
+    worldTarget.y = THREE.MathUtils.clamp(rawFootY, parentGroundY - 0.045, parentGroundY + 0.045);
     return worldTarget;
   }
 
@@ -370,20 +372,31 @@ function advanceWanderSteering(rig, dt, otherRigs, { yawRate, minAlign, defaultT
 
     const nextX = rig.pos.x + Math.sin(rig.yaw) * step;
     const nextZ = rig.pos.z + Math.cos(rig.yaw) * step;
-    const currGroundY = rig.sampleGroundY(rig.pos.x, rig.pos.z);
-    if (!rig.walkZone || rig.walkZone.isWalkable(nextX, nextZ, currGroundY)) {
+    const lookX = rig.pos.x + Math.sin(rig.yaw) * 0.32;
+    const lookZ = rig.pos.z + Math.cos(rig.yaw) * 0.32;
+    const pathClear =
+      !rig.walkZone ||
+      (rig.walkZone.isWalkable(nextX, nextZ) && rig.walkZone.isWalkable(lookX, lookZ));
+
+    if (pathClear) {
       rig.pos.x = nextX;
       rig.pos.z = nextZ;
+      rig.stuckTimer = 0;
       return true;
     }
 
-    const safe = rig.walkZone.pickSafeTarget(rig.pos.x, rig.pos.z);
-    rig.targetX = safe.x;
-    rig.targetZ = safe.z;
-    rig.waitTimer = 0.2;
+    rig.stuckTimer = (rig.stuckTimer || 0) + dt;
+    if (Math.abs(diff) <= 0.35 || rig.stuckTimer > 0.85) {
+      const safe = rig.walkZone.pickSafeTarget(rig.pos.x, rig.pos.z);
+      rig.targetX = safe.x;
+      rig.targetZ = safe.z;
+      rig.stuckTimer = 0;
+      rig.waitTimer = 0.25;
+    }
     return false;
   }
 
+  rig.stuckTimer = 0;
   if (rig.waitTimer <= 0) {
     const nextTarget = rig.walkZone
       ? rig.walkZone.pickSafeTarget(rig.pos.x, rig.pos.z)
@@ -451,6 +464,7 @@ export class ArmadillidiumRig {
     this.targetX = x;
     this.targetZ = z;
     this.waitTimer = 1.0 + Math.random() * 2.0;
+    this.stuckTimer = 0;
     this.phaseOffset = Math.random() * Math.PI * 2;
     this.speedFactor = 0;
 
@@ -461,6 +475,7 @@ export class ArmadillidiumRig {
   _buildBody() {
     // 0: Cephalon (rounded head shield nesting smoothly into Pereonite 1)
     const headGroup = new THREE.Group();
+    headGroup.rotation.order = 'YXZ';
     const headGeo = createShingledTergiteGeometry(0.29, 0.125, 0.15, 0.014);
     this.geometriesToDispose.push(headGeo);
     const headDome = new THREE.Mesh(headGeo, this.carapaceMat);
@@ -545,6 +560,7 @@ export class ArmadillidiumRig {
       });
       this.geometriesToDispose.push(geo);
       const plate = new THREE.Mesh(geo, this.carapaceMat);
+      plate.rotation.order = 'YXZ';
       plate.castShadow = true;
       plate.receiveShadow = true;
       this.worldGroup.add(plate);
@@ -592,6 +608,7 @@ export class ArmadillidiumRig {
       const geo = createShingledTergiteGeometry(spec.w, spec.h, spec.l, spec.flare);
       this.geometriesToDispose.push(geo);
       const plate = new THREE.Mesh(geo, this.carapaceMat);
+      plate.rotation.order = 'YXZ';
       plate.castShadow = true;
       plate.receiveShadow = true;
 
@@ -635,7 +652,11 @@ export class ArmadillidiumRig {
       accum += node.spacing;
       const nx = this.pos.x + backX * accum;
       const nz = this.pos.z + backZ * accum;
-      const ny = this.sampleGroundY(nx, nz) + node.rideHeight;
+      const rawNy = this.sampleGroundY(nx, nz) + node.rideHeight;
+      const ny =
+        i === 0
+          ? rawNy
+          : THREE.MathUtils.clamp(rawNy, this.nodes[i - 1].pos.y - 0.022, this.nodes[i - 1].pos.y + 0.022);
       node.pos.set(nx, ny, nz);
       node.yaw = this.yaw;
       node.mesh.position.copy(node.pos);
@@ -679,10 +700,14 @@ export class ArmadillidiumRig {
 
     const fwdX = Math.sin(headYaw) * 0.09;
     const fwdZ = Math.cos(headYaw) * 0.09;
-    const headPitch = Math.atan2(
-      this.sampleGroundY(this.pos.x - fwdX, this.pos.z - fwdZ) -
-        this.sampleGroundY(this.pos.x + fwdX, this.pos.z + fwdZ),
-      0.18
+    const headPitch = THREE.MathUtils.clamp(
+      Math.atan2(
+        this.sampleGroundY(this.pos.x - fwdX, this.pos.z - fwdZ) -
+          this.sampleGroundY(this.pos.x + fwdX, this.pos.z + fwdZ),
+        0.18
+      ),
+      -0.36,
+      0.36
     );
     headNode.mesh.position.copy(headNode.pos);
     headNode.mesh.rotation.set(headPitch, headYaw, 0);
@@ -697,7 +722,7 @@ export class ArmadillidiumRig {
       a.flagellumPivot.rotation.x = 0.24 + Math.sin(ph * 1.6) * antAmp * 0.65;
     });
 
-    // 2. Follow-the-leader distance & angle-constrained spine chain
+    // 2. Follow-the-leader distance & angle-constrained spine chain (vertical step clamped to avoid splitting)
     const maxSegmentBend = 0.2;
     for (let i = 1; i < this.nodes.length; i++) {
       const prev = this.nodes[i - 1];
@@ -717,14 +742,19 @@ export class ArmadillidiumRig {
       curr.yaw = segBackYaw;
       const nx = prev.pos.x - Math.sin(segBackYaw) * curr.spacing;
       const nz = prev.pos.z - Math.cos(segBackYaw) * curr.spacing;
-      const ny = this.sampleGroundY(nx, nz) + curr.rideHeight;
+      const rawNy = this.sampleGroundY(nx, nz) + curr.rideHeight;
+      const ny = THREE.MathUtils.clamp(rawNy, prev.pos.y - 0.022, prev.pos.y + 0.022);
       curr.pos.set(nx, ny, nz);
 
       const sFwdX = Math.sin(segBackYaw) * 0.07;
       const sFwdZ = Math.cos(segBackYaw) * 0.07;
-      const segPitch = Math.atan2(
-        this.sampleGroundY(nx - sFwdX, nz - sFwdZ) - this.sampleGroundY(nx + sFwdX, nz + sFwdZ),
-        0.14
+      const segPitch = THREE.MathUtils.clamp(
+        Math.atan2(
+          this.sampleGroundY(nx - sFwdX, nz - sFwdZ) - this.sampleGroundY(nx + sFwdX, nz + sFwdZ),
+          0.14
+        ),
+        -0.36,
+        0.36
       );
       const subtleRoll = moving ? Math.sin(this.wavePhase + i * 0.65) * 0.022 * this.speedFactor : 0;
 
@@ -959,6 +989,7 @@ export class CoccinellaRig {
     this.targetX = x;
     this.targetZ = z;
     this.waitTimer = 1.4 + Math.random() * 2.5;
+    this.stuckTimer = 0;
     this.phaseOffset = Math.random() * Math.PI * 2;
     this.speedFactor = 0;
 
@@ -972,6 +1003,7 @@ export class CoccinellaRig {
 
   _buildBody() {
     this.bodyGroup = new THREE.Group();
+    this.bodyGroup.rotation.order = 'YXZ';
     this.worldGroup.add(this.bodyGroup);
 
     // Cute compact oval convex 7-spot elytra dome facing strictly +Z
@@ -1102,10 +1134,14 @@ export class CoccinellaRig {
     const gy = this.sampleGroundY(this.pos.x, this.pos.z);
     const fwdX = Math.sin(this.yaw) * 0.14;
     const fwdZ = Math.cos(this.yaw) * 0.14;
-    const slopePitch = Math.atan2(
-      this.sampleGroundY(this.pos.x - fwdX, this.pos.z - fwdZ) -
-        this.sampleGroundY(this.pos.x + fwdX, this.pos.z + fwdZ),
-      0.28
+    const slopePitch = THREE.MathUtils.clamp(
+      Math.atan2(
+        this.sampleGroundY(this.pos.x - fwdX, this.pos.z - fwdZ) -
+          this.sampleGroundY(this.pos.x + fwdX, this.pos.z + fwdZ),
+        0.28
+      ),
+      -0.36,
+      0.36
     );
     const anyStepping = this.legs.some((l) => l.stepping);
     const gaitRoll = anyStepping ? (this.activeTripod === 0 ? 0.03 : -0.03) : 0;

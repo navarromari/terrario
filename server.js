@@ -104,18 +104,18 @@ function ensureTerrariumsFile() {
             speciesId: 'armadillidium-vulgare',
             nickname: 'Roly',
             note: 'scuttling around the warm sunlit soil',
-            x: -1.25,
-            z: 0.72,
-            rotationY: 0.75
+            x: -0.22,
+            z: 1.05,
+            rotationY: 0.48
           },
           {
             instanceId: 'spec-theo-2',
             speciesId: 'coccinella-septempunctata',
             nickname: 'Theo',
             note: "that's my favorite!",
-            x: 1.25,
-            z: 0.65,
-            rotationY: -0.75
+            x: 0.9,
+            z: 0.16,
+            rotationY: -1.12
           }
         ]
       }

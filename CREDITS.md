@@ -18,11 +18,15 @@ This project tracks all open-source libraries, game-dev techniques, 3D model gen
   - Lean frontend bundler and dev server.
   - Source: <https://vite.dev/>
 - **Hybrid Sculpted 3D Terrarium, Shaders & Tripo Studio Props**
-  - **Tripo Studio** (`smart_mesh` Nexus v2.0, `delight: true`, meshopt-compressed static `.glb`s) used strictly for sculpted static diorama props (`public/props/cork-hide.glb`, `public/props/slate-shelter.glb`, `public/props/spiderwood-branch.glb`).
+  - **Tripo Studio** (`smart_mesh` Nexus v2.0, `delight: true`, meshopt-compressed `512px` PBR static `.glb`s) used strictly for sculpted static diorama props (`public/props/gnarled-cork-arch.glb`, `public/props/mossy-sandstone-grotto.glb`, `public/props/draped-driftwood-root.glb`, `public/props/bromeliad-epiphyte-cluster.glb`).
   - **meshoptimizer (`MeshoptDecoder`)** — Arseny Kapoulkine (`zeux/meshoptimizer`, MIT License, bundled via Three.js addons) used for compact `.glb` mesh decompression (<https://github.com/zeux/meshoptimizer>).
   - **Three.js Addons & Post-Processing:** `GLTFLoader`, `GTAOPass` (Ground-Truth Ambient Occlusion contact shadows), `UnrealBloomPass`, `BokehPass`, and `OutputPass`.
-  - **Custom GLSL Shaders & Climbing:** 12-layer normal-offset **shell-textured cushion moss shader** (`InstancedMesh`) and **interactive bug-bending grass/sprout vertex shader** (`uBugPositions` radial displacement), inspired by stylized diorama/nature workflows (**Sbug Games** *Isopod*, **Pounce Light** *Tiny Glade*, **Young Horses** *Bugsnax*), paired with multi-surface `Raycaster` slope-limited 3D climbing over sculpted bark & slate props.
+  - **Custom GLSL Shaders & Locomotion Field:** 12-layer normal-offset **shell-textured cushion moss shader** (`InstancedMesh`) and **interactive bug-bending grass/sprout vertex shader** (`uBugPositions` radial displacement), inspired by stylized diorama/nature workflows (**Sbug Games** *Isopod*, **Pounce Light** *Tiny Glade*, **Young Horses** *Bugsnax*), paired with a unified humus+moss heightfield and dynamic `Box3`-derived elliptical prop obstacle avoidance.
   - **iOS Liquid Glass-Inspired HUD:** Frosted `backdrop-filter` blur/saturation capsules with top specular highlights and aqua sea-glass bevels in `src/style.css`.
+  - **Vivarium Composition & Botanical Accuracy References:**
+    - **SerpaDesign** (Tanner Serpa, *Bioactive Isopod & Cork-Bark Background Vivarium* builds, <https://www.youtube.com/@SerpaDesign>) — sculpted 3D cork-bark back wall with protruding ledges, moist left vs. dry right substrate gradient, front-to-back slope, and bioactive botanical details (alder cones, cuttlebone, dried oak/magnolia leaf litter).
+    - **Aquascaping & Terrarium Depth Composition** — asymmetrical Golden-Ratio (~36% horizontal focal sanctuary) layout, hardscape visual weight balance, and overhead grow-light spotlight drama.
+    - **Botanical Species References** — *Ficus pumila* var. *quercifolia* (Oak-Leaf Creeping Fig), *Peperomia prostrata* (String of Turtles), *Neoregelia* epiphyte bromeliad, *Macodes petola* (Jewel Orchid), *Tillandsia* (Air Plant), *Hemionitis arifolia* (Heart Fern), *Nephrolepis cordifolia* 'Lemon Button' (Lemon Button Fern), *Selaginella uncinata* (Peacock Spikemoss), *Fittonia albivenis*, and *Peperomia* sp.
   - Optional future photogrammetry soil/bark packs: **Poly Haven** (CC0 Public Domain, <https://polyhaven.com/textures>).
 
 ---
