@@ -338,14 +338,20 @@ function advanceWanderSteering(rig, dt, otherRigs, { yawRate, minAlign, defaultT
   let sepZ = 0;
   for (const other of otherRigs) {
     if (other === rig) continue;
-    const oPos = other.getHeadWorldPos();
+    const oCurled = other.isCurled && other.isCurled();
+    const oPos =
+      oCurled && other.getBodyCenterWorldPos
+        ? other.getBodyCenterWorldPos()
+        : other.getHeadWorldPos();
     const ox = rig.pos.x - oPos.x;
     const oz = rig.pos.z - oPos.z;
     const d = Math.hypot(ox, oz);
-    if (d > 0.001 && d < 1.15) {
-      const push = (1.15 - d) / 1.15;
-      sepX += (ox / d) * push * 1.3;
-      sepZ += (oz / d) * push * 1.3;
+    const radius = oCurled ? 0.65 : 0.85;
+    const strength = oCurled ? 1.2 : 1.1;
+    if (d > 0.001 && d < radius) {
+      const push = (radius - d) / radius;
+      sepX += (ox / d) * push * strength;
+      sepZ += (oz / d) * push * strength;
     }
   }
 
@@ -468,6 +474,19 @@ export class ArmadillidiumRig {
     this.phaseOffset = Math.random() * Math.PI * 2;
     this.speedFactor = 0;
 
+    // Conglobation ("ball mode") state machine
+    this.ballState = 'walk'; // 'walk' | 'curl' | 'hold' | 'uncurl'
+    this.ballBlend = 0; // 0 = flat walking, 1 = tightly curled sphere
+    this.ballHoldTimer = 0;
+    this.ballCooldown = 0;
+    this.ballWobbleAge = 0;
+    this.ballWobbleDir = 1;
+    this.ballCenter = new THREE.Vector3();
+    this.ballAnchorX = x;
+    this.ballAnchorZ = z;
+    this.ballYaw = this.yaw;
+    this.ballOuterRadius = 0.205;
+
     this._buildBody();
     this._resetChainPose();
   }
@@ -539,6 +558,7 @@ export class ArmadillidiumRig {
       mesh: headGroup,
       spacing: 0,
       rideHeight: 0.062,
+      domeHeight: 0.125,
       pos: new THREE.Vector3(),
       yaw: this.yaw
     });
@@ -569,6 +589,7 @@ export class ArmadillidiumRig {
         mesh: plate,
         spacing: spec.spacing,
         rideHeight: 0.064,
+        domeHeight: spec.h,
         pos: new THREE.Vector3(),
         yaw: this.yaw
       });
@@ -637,9 +658,39 @@ export class ArmadillidiumRig {
         mesh: plate,
         spacing: spec.spacing,
         rideHeight: 0.058,
+        domeHeight: spec.h,
         pos: new THREE.Vector3(),
         yaw: this.yaw
       });
+    });
+
+    // Dark matte inner core seals lateral poles when rolled into a sphere
+    const ballCoreGeo = new THREE.SphereGeometry(0.142, 16, 12);
+    this.geometriesToDispose.push(ballCoreGeo);
+    this.ballCore = new THREE.Mesh(
+      ballCoreGeo,
+      new THREE.MeshStandardMaterial({ color: 0x1d1b20, roughness: 0.72 })
+    );
+    this.ballCore.castShadow = true;
+    this.ballCore.receiveShadow = true;
+    this.ballCore.visible = false;
+    this.worldGroup.add(this.ballCore);
+
+    // Precompute sphere arc placement for each tergite plate during conglobation
+    let totalLen = 0;
+    const cumS = this.nodes.map((node) => {
+      totalLen += node.spacing;
+      return totalLen;
+    });
+    const sMid = totalLen * 0.48;
+    const totalCurlArc = 5.42; // ~310 degrees wraps cephalon cleanly past pleotelson
+    this.nodes.forEach((node, idx) => {
+      node.sFromMid = sMid - cumS[idx];
+      node.ballAngle = (node.sFromMid / totalLen) * totalCurlArc;
+      node.ballRadius = Math.max(0.025, this.ballOuterRadius - node.domeHeight);
+      node.flatPos = new THREE.Vector3();
+      node.flatPitch = 0;
+      node.flatYaw = this.yaw;
     });
   }
 
@@ -673,7 +724,212 @@ export class ArmadillidiumRig {
     return this.nodes[0].pos.clone();
   }
 
-  update(dt, elapsed, isPaused, otherRigs = []) {
+  getBodyCenterWorldPos() {
+    return this.ballState !== 'walk' ? this.ballCenter.clone() : this.nodes[4].pos.clone();
+  }
+
+  isCurled() {
+    return this.ballState !== 'walk';
+  }
+
+  triggerBallMode(holdSeconds = 2.8, fromPos = null) {
+    if (this.ballState === 'walk') {
+      const midNode = this.nodes[4];
+      let ax = midNode.pos.x;
+      let az = midNode.pos.z;
+      this.ballYaw = midNode.yaw;
+      this.ballWobbleDir = 1;
+
+      if (fromPos) {
+        const awayX = ax - fromPos.x;
+        const awayZ = az - fromPos.z;
+        const d = Math.hypot(awayX, awayZ) || 0.01;
+        const rx = ax + (awayX / d) * 0.05;
+        const rz = az + (awayZ / d) * 0.05;
+        if (!this.walkZone || this.walkZone.isWalkable(rx, rz)) {
+          ax = rx;
+          az = rz;
+        }
+        const fx = Math.sin(this.ballYaw);
+        const fz = Math.cos(this.ballYaw);
+        const forwardDot = (-awayX * fx + -awayZ * fz) / d;
+        this.ballWobbleDir = forwardDot >= 0 ? -1 : 1;
+      }
+
+      this.ballAnchorX = ax;
+      this.ballAnchorZ = az;
+      this.nodes.forEach((node) => {
+        node.flatPos.copy(node.pos);
+        node.flatPitch = node.mesh.rotation.x;
+        node.flatYaw = node.yaw;
+      });
+      this.ballState = 'curl';
+      this.ballWobbleAge = 0;
+      this.ballHoldTimer = holdSeconds;
+    } else if (this.ballState === 'uncurl') {
+      this.ballState = 'curl';
+      this.ballHoldTimer = Math.max(this.ballHoldTimer, holdSeconds);
+    } else {
+      this.ballHoldTimer = Math.max(this.ballHoldTimer, holdSeconds);
+    }
+  }
+
+  _applyBallPose(elapsed) {
+    const t = this.ballBlend;
+    const e = t * t * (3 - 2 * t);
+    const wobble =
+      Math.sin(this.ballWobbleAge * 13.5) *
+      Math.exp(-this.ballWobbleAge * 4.2) *
+      0.16 *
+      this.ballWobbleDir *
+      e;
+
+    const fx = Math.sin(this.ballYaw);
+    const fz = Math.cos(this.ballYaw);
+    const rollShift = wobble * this.ballOuterRadius * 0.6;
+    const cx = this.ballAnchorX + fx * rollShift;
+    const cz = this.ballAnchorZ + fz * rollShift;
+    const groundAtCenter = this.sampleGroundY(cx, cz);
+    const midBallRadius = this.nodes[4].ballRadius;
+
+    // First compute each node's smooth circular-arc -> sphere offset relative to mid node (index 4)
+    const relOffsets = this.nodes.map((node) => {
+      const ang = node.ballAngle * e + wobble;
+      const absAng = Math.abs(ang);
+      const sinc = absAng < 1e-4 ? 1 : Math.sin(ang) / ang;
+      const coscAbs = absAng < 1e-4 ? absAng * 0.5 : (1 - Math.cos(ang)) / absAng;
+
+      const arcFwd = node.sFromMid * sinc;
+      const arcUp = -Math.abs(node.sFromMid) * coscAbs;
+      const sphFwd = node.ballRadius * Math.sin(ang);
+      const sphUp = node.ballRadius * Math.cos(ang) - midBallRadius;
+
+      const fwd = THREE.MathUtils.lerp(arcFwd, sphFwd, e);
+      const up = THREE.MathUtils.lerp(arcUp, sphUp, e);
+      const bottomReach = up + Math.min(0, Math.cos(ang) * node.domeHeight);
+      return { node, ang, fwd, up, bottomReach };
+    });
+
+    const minRelY = relOffsets.reduce((m, item) => Math.min(m, item.bottomReach), 0);
+    const midYAtFull = groundAtCenter + this.ballOuterRadius - 0.014 + midBallRadius;
+    const midYGrounded = groundAtCenter - minRelY + THREE.MathUtils.lerp(0.062, 0.008, e);
+    const midY = THREE.MathUtils.lerp(midYGrounded, midYAtFull, e * e);
+    const cy = midY - midBallRadius;
+    this.ballCenter.set(cx, cy, cz);
+
+    if (e > 0.34) {
+      this.ballCore.visible = true;
+      this.ballCore.position.copy(this.ballCenter);
+      const coreScale = THREE.MathUtils.clamp((e - 0.34) / 0.56, 0.01, 1);
+      this.ballCore.scale.setScalar(coreScale);
+    } else {
+      this.ballCore.visible = false;
+    }
+
+    relOffsets.forEach(({ node, ang, fwd, up }) => {
+      const bx = cx + fx * fwd;
+      const by = midY + up;
+      const bz = cz + fz * fwd;
+
+      node.pos.set(
+        THREE.MathUtils.lerp(node.flatPos.x, bx, e),
+        THREE.MathUtils.lerp(node.flatPos.y, by, e),
+        THREE.MathUtils.lerp(node.flatPos.z, bz, e)
+      );
+
+      let yawDiff = this.ballYaw - node.flatYaw;
+      while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+      while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+      const blendedYaw = node.flatYaw + yawDiff * e;
+      const blendedPitch = THREE.MathUtils.lerp(node.flatPitch, ang, e);
+
+      node.yaw = blendedYaw;
+      node.mesh.position.copy(node.pos);
+      node.mesh.rotation.set(blendedPitch, blendedYaw, 0);
+      node.mesh.updateMatrixWorld(true);
+    });
+
+    const antHideScale = e > 0.52 ? Math.max(0.08, 1 - ((e - 0.52) / 0.36) * 0.92) : 1;
+    const peekWiggle = this.ballState === 'uncurl' ? Math.sin(elapsed * 12) * 0.14 * (1 - e) : 0;
+    this.antennae.forEach((a) => {
+      a.basePivot.rotation.y = a.side * (0.2 * (1 - e)) + peekWiggle;
+      a.basePivot.rotation.x = THREE.MathUtils.lerp(0.06, 1.45, e);
+      a.flagellumPivot.rotation.x = THREE.MathUtils.lerp(0.24, 1.35, e);
+      a.basePivot.scale.setScalar(antHideScale);
+    });
+
+    const legT = THREE.MathUtils.clamp(e / 0.78, 0, 1);
+    const hideLegs = e > 0.78;
+    this.legPairs.forEach((pairInfo, pairIndex) => {
+      const node = this.nodes[pairIndex + 1];
+      const tuckTarget = _vA.set(
+        node.pos.x,
+        Math.max(groundAtCenter + 0.005, node.pos.y - 0.055),
+        node.pos.z
+      );
+      pairInfo.pair.forEach((leg) => {
+        leg.group.visible = !hideLegs;
+        if (!hideLegs) {
+          leg.currentFootPos.lerpVectors(leg.plantedPos, tuckTarget, legT);
+          leg.solveAndApply(node.mesh);
+        }
+      });
+    });
+  }
+
+  update(dt, elapsed, isPaused, otherRigs = [], isHovered = false) {
+    if (isHovered && !isPaused) {
+      this.triggerBallMode(0.45);
+    }
+
+    if (this.ballState !== 'walk') {
+      this.ballWobbleAge += dt;
+      if (this.ballState === 'curl') {
+        this.ballBlend = Math.min(1, this.ballBlend + dt / 0.36);
+        if (this.ballBlend >= 1) {
+          this.ballState = 'hold';
+        }
+      } else if (this.ballState === 'hold') {
+        if (!isPaused && !isHovered) {
+          this.ballHoldTimer -= dt;
+          if (this.ballHoldTimer <= 0) {
+            this.ballState = 'uncurl';
+          }
+        }
+      } else if (this.ballState === 'uncurl') {
+        if (!isPaused) {
+          this.ballBlend = Math.max(0, this.ballBlend - dt / 0.42);
+          if (this.ballBlend <= 0) {
+            this.ballState = 'walk';
+            this.ballCooldown = 2.2;
+            this.ballCore.visible = false;
+            this._applyBallPose(elapsed);
+            this.pos.copy(this.nodes[0].pos);
+            this.yaw = this.nodes[0].yaw;
+            this.speedFactor = 0;
+            this.antennae.forEach((a) => a.basePivot.scale.setScalar(1));
+            this.legPairs.forEach((pairInfo, pairIndex) => {
+              const node = this.nodes[pairIndex + 1];
+              pairInfo.pair.forEach((leg) => {
+                leg.group.visible = true;
+                leg.snapToRest(node.mesh, this.sampleGroundY);
+              });
+            });
+            if (this.walkZone) {
+              const nextTarget = this.walkZone.pickSafeTarget(this.pos.x, this.pos.z);
+              this.targetX = nextTarget.x;
+              this.targetZ = nextTarget.z;
+              this.waitTimer = 0.25;
+            }
+            return;
+          }
+        }
+      }
+
+      this._applyBallPose(elapsed);
+      return;
+    }
+
     let moving = false;
 
     if (!isPaused) {
@@ -1114,10 +1370,19 @@ export class CoccinellaRig {
     return this.pos.clone();
   }
 
-  update(dt, elapsed, isPaused, otherRigs = []) {
+  getBodyCenterWorldPos() {
+    return this.pos.clone();
+  }
+
+  isCurled() {
+    return false;
+  }
+
+  update(dt, elapsed, isPaused, otherRigs = [], isHovered = false) {
+    const paused = isPaused || isHovered;
     let moving = false;
 
-    if (!isPaused) {
+    if (!paused) {
       moving = advanceWanderSteering(this, dt, otherRigs, {
         yawRate: 4.2,
         minAlign: 0,

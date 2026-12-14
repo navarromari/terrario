@@ -2241,7 +2241,9 @@ export class TerrariumScene {
     this.actors.forEach((actor) => {
       allRigs.push(actor.rig);
       if (bugIdx < 12) {
-        const p = actor.rig.getHeadWorldPos();
+        const p = actor.rig.getBodyCenterWorldPos
+          ? actor.rig.getBodyCenterWorldPos()
+          : actor.rig.getHeadWorldPos();
         this.bugPositionsUniform[bugIdx++].copy(p);
       }
     });
@@ -2251,10 +2253,9 @@ export class TerrariumScene {
     }
 
     this.actors.forEach((actor) => {
-      const isPaused =
-        actor.instanceId === this.selectedInstanceId ||
-        actor.instanceId === this.hoveredInstanceId;
-      actor.rig.update(dt, elapsed, isPaused, allRigs);
+      const isSelected = actor.instanceId === this.selectedInstanceId;
+      const isHovered = actor.instanceId === this.hoveredInstanceId;
+      actor.rig.update(dt, elapsed, isSelected, allRigs, isHovered);
     });
   }
 

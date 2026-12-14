@@ -15,12 +15,16 @@
     "rigType": "armadillidium-vulgare",
     "fallbackArchetype": "isopod",
     "anatomy": "7 movable pereonites, 5 pleonites with flush truncated uropods, 14 jointed legs (7 pairs), and 1 prominent pair of bent antennae; metachronal wave gait.",
+    "traitSpotlight": {
+      "title": "Gill-Breathing Armor",
+      "curiosity": "Believe it or not, this isn't an insect at all—it's a land crustacean that breathes through gill-like pouches under its tail! Startle it, and its seven plates lock into a moisture-trapping ball."
+    },
     "targetSize": 0.95,
     "groundOffset": 0,
     "modelYawOffset": 0,
     "walkSpeed": 0.22,
-    "habitat": "Damp terrestrial leaf litter, decaying wood, limestone-rich soils, and shaded crevices across temperate Europe (introduced worldwide).",
-    "summary": "A classic terrestrial crustacean capable of rolling into a tight protective sphere (conglobation) when disturbed. Feeds primarily on decaying leaf litter, fungi, and dead plant matter, playing a key decomposer role in bioactive soils.",
+    "habitat": "Damp leaf litter, decaying wood, and shady limestone crevices across temperate Europe (introduced worldwide).",
+    "summary": "A tiny armored soil-keeper that munches decaying leaf litter and helps keep terrariums healthy.",
     "specialistSources": [
       {
         "label": "Catalogue of Life / GBIF",
@@ -56,12 +60,16 @@
     "rigType": "coccinella-septempunctata",
     "fallbackArchetype": "ladybug",
     "anatomy": "Domed red-orange elytra with authentic 1–4–2 seven-spot pattern, black pronotum with pale anterolateral corners, 6 black thoracic legs, and short clubbed antennae; alternating tripod gait.",
+    "traitSpotlight": {
+      "title": "Warning Spots & Bitter Drops",
+      "curiosity": "Those seven bold spots aren't just for show—they warn hungry birds to stay back! When threatened, it oozes bitter yellow fluid straight from its leg joints, a clever trick called reflex bleeding."
+    },
     "targetSize": 0.62,
     "groundOffset": 0,
     "modelYawOffset": 0,
     "walkSpeed": 0.18,
-    "habitat": "Sunlit meadows, woodland edges, gardens, and herbaceous plants wherever aphid prey are abundant (Palearctic; introduced to North America).",
-    "summary": "Recognizable by its domed red-orange elytra bearing seven crisp black spots (three on each wing cover and one shared behind the pronotum). Both adults and larvae are voracious predators of soft-bodied aphids.",
+    "habitat": "Sunlit meadows, woodland edges, and leafy gardens wherever aphids gather (Palearctic; introduced to North America).",
+    "summary": "A glossy red garden beetle and tireless hunter of soft-bodied aphids, larva through adulthood.",
     "specialistSources": [
       {
         "label": "Catalogue of Life / GBIF",
@@ -93,8 +101,12 @@
     "fallbackArchetype": "isopod",
     "targetSize": 0.85,
     "groundOffset": 0,
-    "habitat": "Humid limestone caves and decaying tropical forest leaf litter (Thailand).",
-    "summary": "A limestone-associated Cubaris isopod famous for its yellow cephalon and slate-grey carapace. Unlike temperate woodlice, it thrives in warm, high-humidity tropical karst microhabitats.",
+    "habitat": "Warm, humid tropical limestone caves and mossy karst leaf litter (Thailand).",
+    "traitSpotlight": {
+      "title": "A Cave-Dweller's Mineral Shell",
+      "curiosity": "Native to humid limestone caves in Thailand, this little isopod actually relies on calcium from damp rock and leaf litter to harden its shell after each molt—and tucks into a tight pill!"
+    },
+    "summary": "A charming tropical isopod prized for its sunny yellow face and slate-grey carapace.",
     "specialistSources": [
       {
         "label": "Catalogue of Life / GBIF (Genus Cubaris)",
@@ -122,8 +134,12 @@
     "fallbackArchetype": "mantis",
     "targetSize": 1.0,
     "groundOffset": 0,
-    "habitat": "Humid Southeast Asian rainforest understory and flowering shrubs.",
-    "summary": "A flower-mimicking ambush predator whose broadened petal-like femora and pale pink-and-cream coloration attract pollinating insects directly within striking range.",
+    "habitat": "Humid Southeast Asian rainforest understories and flowering shrubs.",
+    "traitSpotlight": {
+      "title": "Better Than a Real Flower",
+      "curiosity": "Cleverer than simple camouflage, field studies show this mantis actually lures more bees and butterflies than nearby real blossoms! It waits perfectly still until curious pollinators fly within strike range."
+    },
+    "summary": "A pastel ambush hunter whose petal-shaped legs blend effortlessly into tropical rainforest blooms.",
     "specialistSources": [
       {
         "label": "Catalogue of Life / GBIF",
@@ -151,8 +167,12 @@
     "fallbackArchetype": "spider",
     "targetSize": 0.7,
     "groundOffset": 0,
-    "habitat": "Sunny woodland edges, meadows, and warm bark crevices (North America).",
-    "summary": "Diurnal jumping spider easily recognized by its iridescent metallic-green chelicerae and crisp white-or-orange abdominal spots. Hunts visually with large forward-facing principal eyes rather than building capture webs.",
+    "habitat": "Sunny woodland edges, open meadows, and warm tree-bark crevices (North America).",
+    "traitSpotlight": {
+      "title": "Telephoto Eyes & Hydraulic Leaps",
+      "curiosity": "Its giant front eyes work like tiny telephoto lenses with shifting retinas for crisp color vision! Even wilder: it launches giant leaps by pumping internal fluid into its legs like hydraulics."
+    },
+    "summary": "A bright-eyed daytime hunter with shiny green jaws that stalks prey without spinning webs.",
     "specialistSources": [
       {
         "label": "World Spider Catalog (NMBE)",
@@ -188,8 +208,12 @@
     "fallbackArchetype": "snail",
     "targetSize": 0.75,
     "groundOffset": 0,
-    "habitat": "Damp temperate gardens, hedgerows, mossy stone walls, and leaf litter.",
-    "summary": "A terrestrial air-breathing land snail with a patterned brown-and-cream spiral shell. Most active during humid twilight hours, scraping algae, fungi, and soft plant matter with its toothed radula.",
+    "habitat": "Damp temperate gardens, hedgerows, mossy stone walls, and shaded leaf litter.",
+    "traitSpotlight": {
+      "title": "A Ribbon of Thousands of Teeth",
+      "curiosity": "Peep inside a snail's mouth and you'd find a flexible ribbon called a radula, packed with thousands of microscopic teeth! As front rows wear down from rasping algae, fresh teeth roll forward."
+    },
+    "summary": "A spiral-shelled twilight grazer that glides across damp leaves munching algae and soft plants.",
     "specialistSources": [
       {
         "label": "Catalogue of Life / GBIF",

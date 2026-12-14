@@ -398,7 +398,7 @@ async function handleApi(req, res, urlObj) {
       gbif,
       inat
     };
-    setCached(cacheKey, payload);
+    if (gbif || inat) setCached(cacheKey, payload);
     return sendJson(res, 200, payload);
   }
 

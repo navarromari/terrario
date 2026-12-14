@@ -42,7 +42,6 @@ const modeBadgeEl = document.getElementById('mode-badge');
 const toggleModeBtn = document.getElementById('toggle-mode-btn');
 const copyShareBtn = document.getElementById('copy-share-btn');
 const newTerrariumBtn = document.getElementById('new-terrarium-btn');
-const toggleDofBtn = document.getElementById('toggle-dof-btn');
 const openSearchBtn = document.getElementById('open-search-btn');
 const specimenDockEl = document.getElementById('specimen-dock');
 const toastEl = document.getElementById('toast');
@@ -60,23 +59,25 @@ const searchResultsEl = document.getElementById('search-results');
 const fieldBackdrop = document.getElementById('field-modal-backdrop');
 const fcCloseBtn = document.getElementById('fc-close-btn');
 const fcCommonName = document.getElementById('fc-common-name');
-const fcStatusPill = document.getElementById('fc-status-pill');
 const fcScientific = document.getElementById('fc-scientific');
-const fcTaxonomy = document.getElementById('fc-taxonomy');
 const fcPhoto = document.getElementById('fc-photo');
 const fcPhotoEmpty = document.getElementById('fc-photo-empty');
 const fcPhotoCredit = document.getElementById('fc-photo-credit');
-const fcTaxonomicNote = document.getElementById('fc-taxonomic-note');
-const fcAnatomyNote = document.getElementById('fc-anatomy-note');
 const fcSummary = document.getElementById('fc-summary');
-const fcKeeperSection = document.getElementById('fc-keeper-section');
-const fcKeeperModeLabel = document.getElementById('fc-keeper-mode-label');
-const fcNoteReadonly = document.getElementById('fc-note-readonly');
-const fcNoteEditor = document.getElementById('fc-note-editor');
-const fcNicknameInput = document.getElementById('fc-nickname-input');
-const fcNoteInput = document.getElementById('fc-note-input');
-const fcSaveNoteBtn = document.getElementById('fc-save-note-btn');
+const fcQuickChips = document.getElementById('fc-quick-chips');
+const fcTabsEl = document.getElementById('fc-tabs');
+const fcPanels = {
+  overview: document.getElementById('fc-panel-overview'),
+  taxonomy: document.getElementById('fc-panel-taxonomy'),
+  sources: document.getElementById('fc-panel-sources')
+};
+const fcTraitSection = document.getElementById('fc-trait-section');
+const fcTraitTitle = document.getElementById('fc-trait-title');
+const fcTraitBody = document.getElementById('fc-trait-body');
+const fcTaxonomySteps = document.getElementById('fc-taxonomy-steps');
+const fcTaxonomicNote = document.getElementById('fc-taxonomic-note');
 const fcRemoveBtn = document.getElementById('fc-remove-specimen-btn');
+const fcOwnerFooter = document.getElementById('fc-owner-footer');
 const fcAddSection = document.getElementById('fc-add-section');
 const fcAddAvailWrap = document.getElementById('fc-add-available-wrap');
 const fcAddUnavailWrap = document.getElementById('fc-add-unavailable-wrap');
@@ -314,27 +315,20 @@ async function openPlacedFieldCard(instanceId) {
     available: meta.available,
     taxonomicNote: meta.taxonomicNote,
     anatomy: meta.anatomy,
+    traitSpotlight: meta.traitSpotlight || null,
     summary: meta.summary,
     habitat: meta.habitat,
     sources: meta.specialistSources || []
   });
 
   fcAddSection.classList.add('hidden');
-  fcKeeperSection.classList.remove('hidden');
-
   if (state.ownerMode && state.editToken) {
-    fcKeeperModeLabel.textContent = 'Owner Edit Mode';
-    fcNoteReadonly.classList.add('hidden');
-    fcNoteEditor.classList.remove('hidden');
-    fcNicknameInput.value = spec.nickname || '';
-    fcNoteInput.value = spec.note || '';
+    fcOwnerFooter.classList.remove('hidden');
   } else {
-    fcKeeperModeLabel.textContent = `Shared by ${state.terrarium.ownerName}`;
-    fcNoteReadonly.classList.remove('hidden');
-    fcNoteEditor.classList.add('hidden');
-    fcNoteReadonly.textContent = `"${spec.note || '...'}" — ${state.terrarium.ownerName}`;
+    fcOwnerFooter.classList.add('hidden');
   }
 
+  setActiveFieldTab('overview');
   fieldBackdrop.classList.remove('hidden');
   await enrichFieldCardWithVerification(meta.scientificName, meta.inatTaxonId);
 }
@@ -350,6 +344,7 @@ async function openCatalogFieldCard(item) {
     available: item.available,
     taxonomicNote: curated ? curated.taxonomicNote : null,
     anatomy: curated ? curated.anatomy : null,
+    traitSpotlight: curated ? curated.traitSpotlight || null : null,
     summary: curated ? curated.summary : 'Fetching verified taxonomy & summary...',
     habitat: curated
       ? curated.habitat
@@ -358,7 +353,7 @@ async function openCatalogFieldCard(item) {
     photo: item.photo || null
   });
 
-  fcKeeperSection.classList.add('hidden');
+  fcOwnerFooter.classList.add('hidden');
   fcAddSection.classList.remove('hidden');
   if (item.available) {
     fcAddAvailWrap.classList.remove('hidden');
@@ -368,30 +363,97 @@ async function openCatalogFieldCard(item) {
     fcAddUnavailWrap.classList.remove('hidden');
   }
 
+  setActiveFieldTab('overview');
   fieldBackdrop.classList.remove('hidden');
   await enrichFieldCardWithVerification(item.scientificName, item.inatTaxonId);
 }
 
+function setActiveFieldTab(tabName) {
+  fcTabsEl.querySelectorAll('.fc-tab').forEach((btn) => {
+    const active = btn.dataset.tab === tabName;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  Object.entries(fcPanels).forEach(([name, panelEl]) => {
+    panelEl.classList.toggle('hidden', name !== tabName);
+  });
+}
+
+function renderTaxonomySteps(lineageStr) {
+  fcTaxonomySteps.innerHTML = '';
+  const parts = String(lineageStr || '')
+    .split(/[›>]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  parts.forEach((rank, idx) => {
+    if (idx > 0) {
+      const sep = document.createElement('span');
+      sep.className = 'fc-tax-sep';
+      sep.textContent = '›';
+      fcTaxonomySteps.appendChild(sep);
+    }
+    const chip = document.createElement('span');
+    chip.className = 'fc-tax-step';
+    chip.textContent = rank;
+    fcTaxonomySteps.appendChild(chip);
+  });
+}
+
+function renderTraitSpotlight(spotlight) {
+  if (!spotlight || !spotlight.title || !spotlight.curiosity) {
+    fcTraitTitle.textContent = '';
+    fcTraitBody.textContent = '';
+    fcTraitSection.classList.add('hidden');
+    return;
+  }
+
+  fcTraitTitle.textContent = spotlight.title;
+  fcTraitBody.textContent = spotlight.curiosity;
+  fcTraitSection.classList.remove('hidden');
+}
+
+function renderQuickChips(taxonomyStr, anatomyStr) {
+  fcQuickChips.innerHTML = '';
+  const chips = [];
+  const ranks = String(taxonomyStr || '')
+    .split(/[›>]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (ranks.length >= 4) chips.push(`Order: ${ranks[3]}`);
+  if (ranks.length >= 5) chips.push(`Family: ${ranks[4]}`);
+  else if (ranks.length >= 3) chips.push(`Class: ${ranks[2]}`);
+
+  const legMatch = String(anatomyStr || '').match(/\b(\d+)\s+(?:black\s+)?((?:jointed|thoracic)\s+)?legs\b/i);
+  if (legMatch) {
+    chips.push(`${legMatch[1]} ${legMatch[2] || ''}legs`.replace(/\s+/g, ' '));
+  }
+
+  chips.slice(0, 3).forEach((label) => {
+    const span = document.createElement('span');
+    span.className = 'fc-chip-tag';
+    span.textContent = label;
+    fcQuickChips.appendChild(span);
+  });
+}
+
 function populateBaseFieldCard(data) {
+  state.currentFieldAnatomy = data.anatomy || null;
   fcCommonName.textContent = data.commonName;
-  fcStatusPill.textContent = data.available ? 'Adult • Ready in 3D' : 'Adult • 3D Coming Soon';
   fcScientific.textContent = data.scientificName;
-  fcTaxonomy.textContent = data.taxonomy;
   fcSummary.textContent = data.summary;
   fcHabitat.textContent = data.habitat;
+
+  renderTaxonomySteps(data.taxonomy);
+  renderTraitSpotlight(data.traitSpotlight);
+  renderQuickChips(data.taxonomy, data.anatomy);
 
   if (data.taxonomicNote) {
     fcTaxonomicNote.textContent = data.taxonomicNote;
     fcTaxonomicNote.classList.remove('hidden');
   } else {
     fcTaxonomicNote.classList.add('hidden');
-  }
-
-  if (data.anatomy) {
-    fcAnatomyNote.textContent = `Anatomy: ${data.anatomy}`;
-    fcAnatomyNote.classList.remove('hidden');
-  } else {
-    fcAnatomyNote.classList.add('hidden');
   }
 
   setFieldCardPhoto(data.photo || null);
@@ -409,7 +471,7 @@ function setFieldCardPhoto(photo) {
     fcPhoto.classList.add('hidden');
     fcPhotoEmpty.classList.remove('hidden');
     fcPhotoCredit.textContent =
-      'No open Creative Commons photo available on iNaturalist (All Rights Reserved images are filtered out).';
+      'Photo: No open Creative Commons image returned (All Rights Reserved images are filtered out).';
   }
 }
 
@@ -446,7 +508,10 @@ async function enrichFieldCardWithVerification(scientificName, inatTaxonId) {
 
     if (data.gbif) {
       fcScientific.textContent = data.gbif.scientificName || fcScientific.textContent;
-      if (data.gbif.lineage) fcTaxonomy.textContent = data.gbif.lineage;
+      if (data.gbif.lineage) {
+        renderTaxonomySteps(data.gbif.lineage);
+        renderQuickChips(data.gbif.lineage, state.currentFieldAnatomy);
+      }
       fcSourceBadge.textContent = `Catalogue of Life / GBIF: ${data.gbif.status || 'Verified'}`;
     } else {
       fcSourceBadge.textContent = 'Curated & iNaturalist taxon record';
@@ -493,7 +558,7 @@ toggleModeBtn.addEventListener('click', async () => {
       return;
     }
     state.ownerMode = true;
-    showToast('Owner Mode enabled — click any specimen to edit its keeper note.');
+    showToast('Owner Mode enabled — you can now add or remove specimens.');
   } else {
     state.ownerMode = false;
     showToast('Switched to Visitor View.');
@@ -509,13 +574,6 @@ copyShareBtn.addEventListener('click', async () => {
   } catch {
     showToast(`Share URL: ${shareUrl}`);
   }
-});
-
-toggleDofBtn.addEventListener('click', () => {
-  const next = toggleDofBtn.getAttribute('aria-pressed') !== 'true';
-  toggleDofBtn.setAttribute('aria-pressed', String(next));
-  toggleDofBtn.textContent = next ? 'DoF: On' : 'DoF: Off';
-  scene3d.setDofEnabled(next);
 });
 
 openSearchBtn.addEventListener('click', () => {
@@ -538,26 +596,15 @@ categoryPills.addEventListener('click', (e) => {
   runSearch(searchInput.value.trim());
 });
 
+fcTabsEl.addEventListener('click', (e) => {
+  const tabBtn = e.target.closest('.fc-tab');
+  if (!tabBtn) return;
+  setActiveFieldTab(tabBtn.dataset.tab);
+});
+
 fcCloseBtn.addEventListener('click', closeFieldCard);
 fieldBackdrop.addEventListener('click', (e) => {
   if (e.target === fieldBackdrop) closeFieldCard();
-});
-
-fcSaveNoteBtn.addEventListener('click', async () => {
-  if (!state.modalContext || state.modalContext.type !== 'placed') return;
-  const next = state.terrarium.specimens.map((s) => {
-    if (s.instanceId !== state.modalContext.instanceId) return s;
-    return {
-      ...s,
-      nickname: fcNicknameInput.value.trim(),
-      note: fcNoteInput.value.trim()
-    };
-  });
-  const ok = await saveTerrariumChanges(next);
-  if (ok) {
-    showToast('Keeper note updated!');
-    closeFieldCard();
-  }
 });
 
 fcRemoveBtn.addEventListener('click', async () => {

@@ -4,6 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Terrario — 3D Bioactive Terrarium</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
     <div id="app">
@@ -13,7 +19,12 @@
       <!-- Top Floating Tumblr-Style Header -->
       <header class="hud-top">
         <div class="hud-pill hud-brand">
-          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-dot" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 19c0-7.5 5.5-13.5 14-14-0.5 8.5-6.5 14-14 14z" fill="currentColor" fill-opacity="0.22" />
+              <path d="M5 19c4-4 8.5-7.5 14-14" />
+            </svg>
+          </span>
           <div class="brand-text">
             <h1 id="terrarium-title">mari's moss tank</h1>
             <span id="terrarium-meta" class="meta-line">by mari • 2 specimens</span>
@@ -31,21 +42,15 @@
           <button id="new-terrarium-btn" type="button" class="game-btn">
             + New Terrarium
           </button>
-          <button id="toggle-dof-btn" type="button" class="game-btn game-btn-subtle" aria-pressed="true">
-            DoF: On
-          </button>
           <button id="open-search-btn" type="button" class="game-btn game-btn-primary">
             + Search Specimens
           </button>
         </div>
       </header>
 
-      <!-- Bottom Quick-Pick & Controls Hint Bar -->
+      <!-- Bottom Quick-Pick Specimen Dock -->
       <footer class="hud-bottom">
         <div id="specimen-dock" class="specimen-dock" aria-label="Specimens in this terrarium"></div>
-        <div class="hud-hint game-chip">
-          Drag to peek • Scroll to zoom • Click any critter to open its Field Card
-        </div>
       </footer>
 
       <!-- Toast Notification -->
@@ -85,89 +90,95 @@
         <div id="search-results" class="search-results"></div>
       </aside>
 
-      <!-- Verified Specimen Field Card Modal -->
+      <!-- Verified Specimen Field Card Modal (Critterpedia Style) -->
       <div id="field-modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="fc-common-name">
         <div class="field-card">
           <div class="fc-head">
             <div>
-              <div class="fc-title-row">
-                <h2 id="fc-common-name">Specimen</h2>
-                <span id="fc-status-pill" class="fc-pill">Adult Specimen</span>
-              </div>
+              <h2 id="fc-common-name">Specimen</h2>
               <p id="fc-scientific" class="fc-scientific"></p>
-              <p id="fc-taxonomy" class="fc-taxonomy"></p>
             </div>
             <button id="fc-close-btn" type="button" class="icon-btn" aria-label="Close Field Card">✕</button>
           </div>
 
           <div class="fc-body">
-            <!-- Photo & Attribution -->
-            <div class="fc-photo-row">
+            <!-- Hero Scan Zone -->
+            <div class="fc-hero">
               <div id="fc-photo-wrap" class="fc-photo-wrap">
                 <img id="fc-photo" alt="" class="hidden" />
-                <div id="fc-photo-empty" class="fc-photo-empty">No Creative Commons photo available</div>
+                <div id="fc-photo-empty" class="fc-photo-empty">
+                  <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 19c0-7.5 5.5-13.5 14-14-0.5 8.5-6.5 14-14 14z" />
+                    <path d="M5 19c4-4 8.5-7.5 14-14" />
+                  </svg>
+                  <span>No CC photo</span>
+                </div>
               </div>
-              <div class="fc-summary-col">
-                <p id="fc-photo-credit" class="fc-credit"></p>
-                <p id="fc-taxonomic-note" class="fc-taxonomic-note hidden"></p>
-                <p id="fc-anatomy-note" class="fc-taxonomic-note hidden"></p>
+              <div class="fc-hero-info">
                 <p id="fc-summary" class="fc-summary"></p>
+                <div id="fc-quick-chips" class="fc-quick-chips"></div>
               </div>
             </div>
 
-            <!-- Owner's Speech-Bubble Note (when viewing a placed specimen) -->
-            <div id="fc-keeper-section" class="fc-box fc-note-box hidden">
-              <div class="fc-box-head">
-                <span>Keeper's Note</span>
-                <span id="fc-keeper-mode-label" class="fc-small-muted"></span>
+            <!-- Progressive Disclosure Tabs -->
+            <div id="fc-tabs" class="fc-tabs" role="tablist" aria-label="Specimen details">
+              <button type="button" role="tab" aria-selected="true" data-tab="overview" class="fc-tab active">Overview</button>
+              <button type="button" role="tab" aria-selected="false" data-tab="taxonomy" class="fc-tab">Taxonomy</button>
+              <button type="button" role="tab" aria-selected="false" data-tab="sources" class="fc-tab">Sources</button>
+            </div>
+
+            <!-- Tab 1: Overview -->
+            <div id="fc-panel-overview" class="fc-tab-panel" role="tabpanel">
+              <div id="fc-trait-section" class="fc-section fc-trait-card hidden">
+                <div class="fc-trait-kicker">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+                    <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" />
+                  </svg>
+                  <span class="fc-micro-label">Signature Trait</span>
+                </div>
+                <h3 id="fc-trait-title" class="fc-trait-title"></h3>
+                <p id="fc-trait-body" class="fc-trait-body"></p>
               </div>
-              <p id="fc-note-readonly" class="fc-quote"></p>
-              <div id="fc-note-editor" class="fc-editor hidden">
-                <div class="fc-editor-row">
-                  <label>
-                    Nickname
-                    <input id="fc-nickname-input" type="text" maxlength="28" placeholder="e.g. Theo" />
-                  </label>
-                </div>
-                <label>
-                  Keeper note
-                  <textarea id="fc-note-input" rows="2" maxlength="140" placeholder="e.g. that's my favorite!"></textarea>
-                </label>
-                <div class="fc-editor-actions">
-                  <button id="fc-remove-specimen-btn" type="button" class="game-btn game-btn-danger">Remove from Tank</button>
-                  <button id="fc-save-note-btn" type="button" class="game-btn game-btn-primary">Save Note</button>
-                </div>
+              <div class="fc-section">
+                <span class="fc-micro-label">Habitat &amp; Ecology</span>
+                <p id="fc-habitat" class="fc-habitat"></p>
+              </div>
+            </div>
+
+            <!-- Tab 2: Taxonomy -->
+            <div id="fc-panel-taxonomy" class="fc-tab-panel hidden" role="tabpanel">
+              <div class="fc-section">
+                <span class="fc-micro-label">Taxonomic Lineage</span>
+                <div id="fc-taxonomy-steps" class="fc-taxonomy-steps"></div>
+                <p id="fc-taxonomic-note" class="fc-taxonomic-note hidden"></p>
+              </div>
+            </div>
+
+            <!-- Tab 3: Sources -->
+            <div id="fc-panel-sources" class="fc-tab-panel hidden" role="tabpanel">
+              <div class="fc-section">
+                <span class="fc-micro-label">Verified Authorities</span>
+                <p id="fc-source-badge" class="fc-small-muted"></p>
+                <div id="fc-sources-list" class="fc-sources-list"></div>
+                <p id="fc-community-note" class="fc-community-note hidden"></p>
+                <p id="fc-photo-credit" class="fc-credit"></p>
               </div>
             </div>
 
             <!-- Action bar for catalog/search species not yet in tank -->
-            <div id="fc-add-section" class="fc-box fc-add-box hidden">
+            <div id="fc-add-section" class="fc-section fc-add-box hidden">
               <div id="fc-add-available-wrap" class="fc-add-row hidden">
-                <span>3D model ready! Add this adult specimen to your terrarium.</span>
+                <span>Add this verified specimen to your terrarium.</span>
                 <button id="fc-add-to-tank-btn" type="button" class="game-btn game-btn-primary">+ Add to Terrarium</button>
               </div>
               <div id="fc-add-unavailable-wrap" class="fc-add-row hidden">
-                <span><strong>3D Specimen Coming Soon</strong> — this verified species is readable in the archive, and its 3D model isn't built yet.</span>
+                <span><strong>3D Model Coming Soon</strong> — verified species entry is ready to read, and its 3D model is not built yet.</span>
               </div>
             </div>
 
-            <!-- Habitat & Ecology -->
-            <div class="fc-box">
-              <div class="fc-box-head">
-                <span>Habitat &amp; Ecology</span>
-                <span class="fc-small-muted">Future: match terrarium biome to habitat</span>
-              </div>
-              <p id="fc-habitat" class="fc-habitat"></p>
-            </div>
-
-            <!-- Verified Sources (separated by authority vs community summary) -->
-            <div class="fc-box">
-              <div class="fc-box-head">
-                <span>Verified Sources</span>
-                <span id="fc-source-badge" class="fc-small-muted"></span>
-              </div>
-              <div id="fc-sources-list" class="fc-sources-list"></div>
-              <p id="fc-community-note" class="fc-community-note hidden"></p>
+            <!-- Owner-only remove control -->
+            <div id="fc-owner-footer" class="fc-owner-footer hidden">
+              <button id="fc-remove-specimen-btn" type="button" class="game-btn game-btn-danger">Remove from Tank</button>
             </div>
           </div>
         </div>
