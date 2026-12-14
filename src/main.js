@@ -31,6 +31,12 @@ const state = {
   editToken: null,
   selectedInstanceId: null,
   activeCategory: 'all',
+  readyOnly: false,
+  lastSearchResults: [],
+  lastUpstreamError: null,
+  lastSearchExplore: false,
+  searchAbortController: null,
+  searchDebounceTimer: null,
   modalContext: null // { type: 'placed', instanceId } | { type: 'catalog', item }
 };
 
@@ -47,11 +53,13 @@ const specimenDockEl = document.getElementById('specimen-dock');
 const toastEl = document.getElementById('toast');
 
 // Search drawer refs
+const drawerBackdrop = document.getElementById('drawer-backdrop');
 const searchDrawer = document.getElementById('search-drawer');
 const closeSearchBtn = document.getElementById('close-search-btn');
 const searchForm = document.getElementById('search-form');
 const searchInput = document.getElementById('search-input');
 const categoryPills = document.getElementById('category-pills');
+const readyOnlyBtn = document.getElementById('ready-only-btn');
 const searchStatus = document.getElementById('search-status');
 const searchResultsEl = document.getElementById('search-results');
 
@@ -96,11 +104,30 @@ const newOwnerInput = document.getElementById('new-owner-input');
 const newBioInput = document.getElementById('new-bio-input');
 
 let toastTimer = null;
-function showToast(msg) {
-  toastEl.textContent = msg;
+function showToast(msg, options = {}) {
+  const { actionLabel = null, onAction = null, duration = 2800 } = options;
+  toastEl.innerHTML = '';
+
+  const textSpan = document.createElement('span');
+  textSpan.textContent = msg;
+  toastEl.appendChild(textSpan);
+
+  if (actionLabel && typeof onAction === 'function') {
+    const actionBtn = document.createElement('button');
+    actionBtn.type = 'button';
+    actionBtn.className = 'toast-action-btn';
+    actionBtn.textContent = actionLabel;
+    actionBtn.addEventListener('click', async () => {
+      clearTimeout(toastTimer);
+      toastEl.classList.add('hidden');
+      await onAction();
+    });
+    toastEl.appendChild(actionBtn);
+  }
+
   toastEl.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2600);
+  toastTimer = setTimeout(() => toastEl.classList.add('hidden'), duration);
 }
 
 const scene3d = new TerrariumScene(stageEl, {
@@ -109,6 +136,8 @@ const scene3d = new TerrariumScene(stageEl, {
     renderDock();
     if (instanceId) {
       openPlacedFieldCard(instanceId);
+    } else if (state.modalContext && state.modalContext.type === 'placed') {
+      closeFieldCard();
     }
   }
 });
@@ -135,20 +164,36 @@ function renderDock() {
   specimenDockEl.innerHTML = '';
   if (!state.terrarium) return;
 
+  if (!state.terrarium.specimens.length) {
+    const emptyChip = document.createElement('button');
+    emptyChip.type = 'button';
+    emptyChip.className = 'dock-chip dock-chip-empty';
+    emptyChip.textContent = 'Empty tank — + Search Specimens';
+    emptyChip.addEventListener('click', openSearchDrawer);
+    specimenDockEl.appendChild(emptyChip);
+    return;
+  }
+
+  const countsBySpecies = new Map();
+  state.terrarium.specimens.forEach((spec) => {
+    countsBySpecies.set(spec.speciesId, (countsBySpecies.get(spec.speciesId) || 0) + 1);
+  });
+  const seenBySpecies = new Map();
+
   state.terrarium.specimens.forEach((spec) => {
     const meta = state.catalogById.get(spec.speciesId);
+    const baseName = meta ? meta.commonName : spec.speciesId;
+    const totalOfSpecies = countsBySpecies.get(spec.speciesId) || 1;
+    const indexOfSpecies = (seenBySpecies.get(spec.speciesId) || 0) + 1;
+    seenBySpecies.set(spec.speciesId, indexOfSpecies);
+
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'dock-chip';
     if (spec.instanceId === state.selectedInstanceId) chip.classList.add('is-selected');
-    chip.textContent = spec.nickname
-      ? `${spec.nickname} (${meta ? meta.commonName : spec.speciesId})`
-      : meta
-        ? meta.commonName
-        : spec.speciesId;
+    chip.textContent = totalOfSpecies > 1 ? `${baseName} #${indexOfSpecies}` : baseName;
     chip.addEventListener('click', () => {
       scene3d.selectSpecimen(spec.instanceId);
-      openPlacedFieldCard(spec.instanceId);
     });
     specimenDockEl.appendChild(chip);
   });
@@ -221,32 +266,174 @@ async function saveTerrariumChanges(updatedSpecimens) {
 }
 
 // --- Search & Catalog Drawer ---
-async function runSearch(query) {
-  searchStatus.textContent = query
-    ? `Searching Catalogue of Life / iNaturalist for "${query}"...`
-    : 'Showing curated starter catalog (click any species to verify or add):';
+function openSearchDrawer() {
+  drawerBackdrop.classList.remove('hidden');
+  searchDrawer.classList.remove('hidden');
+  searchInput.focus();
+}
+
+function closeSearchDrawer() {
+  searchDrawer.classList.add('hidden');
+  drawerBackdrop.classList.add('hidden');
+}
+
+function renderSearchSkeletons(count = 4) {
+  searchResultsEl.innerHTML = '';
+  for (let i = 0; i < count; i++) {
+    const card = document.createElement('div');
+    card.className = 'skeleton-card';
+    card.setAttribute('aria-hidden', 'true');
+    card.innerHTML = `
+      <div class="skeleton-thumb"></div>
+      <div class="skeleton-lines">
+        <div class="skeleton-line skeleton-line-lg"></div>
+        <div class="skeleton-line skeleton-line-sm"></div>
+        <div class="skeleton-line skeleton-line-pill"></div>
+      </div>
+    `;
+    searchResultsEl.appendChild(card);
+  }
+}
+
+async function runSearch(query, { explore = false } = {}) {
+  clearTimeout(state.searchDebounceTimer);
+  if (state.searchAbortController) {
+    state.searchAbortController.abort();
+  }
+  const controller = new AbortController();
+  state.searchAbortController = controller;
+  state.lastSearchExplore = explore;
+
+  const isRemote = Boolean(query) || explore;
+  searchStatus.textContent = explore
+    ? `Exploring ${state.activeCategory} on iNaturalist...`
+    : query
+      ? `Searching iNaturalist for "${query}"...`
+      : 'Starter catalog';
+
+  let skeletonTimer = null;
+  if (isRemote) {
+    skeletonTimer = setTimeout(() => {
+      if (!controller.signal.aborted) {
+        renderSearchSkeletons(4);
+      }
+    }, 180);
+  }
+
   try {
-    const url = `/api/species/search?q=${encodeURIComponent(query)}&category=${encodeURIComponent(state.activeCategory)}`;
-    const res = await fetch(url);
+    const url = `/api/species/search?q=${encodeURIComponent(query)}&category=${encodeURIComponent(state.activeCategory)}${explore ? '&explore=1' : ''}`;
+    const res = await fetch(url, { signal: controller.signal });
     const data = await res.json();
-    renderSearchResults(data.results || [], data.upstreamError);
-  } catch {
+    clearTimeout(skeletonTimer);
+    if (controller.signal.aborted) return;
+
+    state.lastSearchResults = data.results || [];
+    state.lastUpstreamError = data.upstreamError || null;
+    renderSearchResults(state.lastSearchResults, state.lastUpstreamError, { query, explore });
+  } catch (err) {
+    clearTimeout(skeletonTimer);
+    if (err && err.name === 'AbortError') return;
     searchStatus.textContent = 'Search failed — showing offline starter catalog.';
   }
 }
 
-function renderSearchResults(results, upstreamError) {
-  searchResultsEl.innerHTML = '';
-  if (upstreamError) {
-    searchStatus.textContent = `Live iNaturalist lookup unavailable (${upstreamError}); showing curated catalog.`;
-  } else if (!results.length) {
-    searchStatus.textContent = 'No matching invertebrates found. Try a broader name or genus.';
-    return;
+function renderEmptySearchState({ query, explore, rawCount }) {
+  const empty = document.createElement('div');
+  empty.className = 'search-empty-card';
+
+  const title = document.createElement('p');
+  title.className = 'search-empty-title';
+  const copy = document.createElement('p');
+  copy.className = 'search-empty-copy';
+  const actions = document.createElement('div');
+  actions.className = 'search-empty-actions';
+
+  const makeBtn = (label, primary, handler) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = primary ? 'game-btn game-btn-primary' : 'game-btn';
+    btn.textContent = label;
+    btn.addEventListener('click', handler);
+    return btn;
+  };
+
+  if (state.readyOnly && rawCount > 0) {
+    title.textContent = 'No 3D-ready matches here yet';
+    copy.textContent = `${rawCount} verified taxon record${rawCount === 1 ? ' is' : 's are'} available in Field Guide mode.`;
+    actions.appendChild(
+      makeBtn('Show All Species', true, () => {
+        state.readyOnly = false;
+        readyOnlyBtn.setAttribute('aria-pressed', 'false');
+        readyOnlyBtn.classList.remove('active');
+        renderSearchResults(state.lastSearchResults, state.lastUpstreamError, { query, explore });
+      })
+    );
+  } else if (!query && !explore && state.activeCategory !== 'all') {
+    const catLabel =
+      state.activeCategory.charAt(0).toUpperCase() + state.activeCategory.slice(1);
+    title.textContent = `No ${catLabel.toLowerCase()} in starter set yet`;
+    copy.textContent = `Search the live iNaturalist database to inspect verified ${catLabel.toLowerCase()} Field Cards.`;
+    actions.appendChild(
+      makeBtn(`Explore ${catLabel} on iNaturalist`, true, () => {
+        runSearch('', { explore: true });
+      })
+    );
+    actions.appendChild(
+      makeBtn('Show All Categories', false, () => {
+        state.activeCategory = 'all';
+        categoryPills.querySelectorAll('.cat-pill').forEach((p) => {
+          p.classList.toggle('active', p.dataset.cat === 'all');
+        });
+        runSearch('');
+      })
+    );
   } else {
-    searchStatus.textContent = `${results.length} verified taxon result${results.length === 1 ? '' : 's'}`;
+    title.textContent = query ? `No matches for "${query}"` : 'No species found here';
+    copy.textContent = 'Check your spelling or try a broader common or scientific name.';
+    if (query) {
+      actions.appendChild(
+        makeBtn('Clear Search', true, () => {
+          searchInput.value = '';
+          runSearch('');
+        })
+      );
+    }
+    if (state.activeCategory !== 'all') {
+      actions.appendChild(
+        makeBtn('All Categories', false, () => {
+          state.activeCategory = 'all';
+          categoryPills.querySelectorAll('.cat-pill').forEach((p) => {
+            p.classList.toggle('active', p.dataset.cat === 'all');
+          });
+          runSearch(searchInput.value.trim());
+        })
+      );
+    }
   }
 
-  results.forEach((item) => {
+  empty.appendChild(title);
+  empty.appendChild(copy);
+  if (actions.children.length) empty.appendChild(actions);
+  searchResultsEl.appendChild(empty);
+}
+
+function renderSearchResults(results, upstreamError, meta = {}) {
+  const query = meta.query !== undefined ? meta.query : searchInput.value.trim();
+  const explore = meta.explore !== undefined ? meta.explore : state.lastSearchExplore;
+  const filtered = state.readyOnly ? results.filter((r) => r.available) : results;
+
+  searchResultsEl.innerHTML = '';
+  if (upstreamError) {
+    searchStatus.textContent = `Offline starter catalog (${upstreamError})`;
+  } else if (!filtered.length) {
+    searchStatus.textContent = '0 shown';
+    renderEmptySearchState({ query, explore, rawCount: results.length });
+    return;
+  } else {
+    searchStatus.textContent = `${filtered.length} verified species`;
+  }
+
+  filtered.forEach((item) => {
     const card = document.createElement('div');
     card.className = 'result-card';
     card.tabIndex = 0;
@@ -307,7 +494,9 @@ async function openPlacedFieldCard(instanceId) {
   const meta = state.catalogById.get(spec.speciesId);
   if (!meta) return;
 
+  closeSearchDrawer();
   state.modalContext = { type: 'placed', instanceId };
+  fieldBackdrop.classList.add('is-docked');
   populateBaseFieldCard({
     commonName: meta.commonName,
     scientificName: `${meta.scientificName} ${meta.authorship || ''}`.trim(),
@@ -318,7 +507,8 @@ async function openPlacedFieldCard(instanceId) {
     traitSpotlight: meta.traitSpotlight || null,
     summary: meta.summary,
     habitat: meta.habitat,
-    sources: meta.specialistSources || []
+    sources: meta.specialistSources || [],
+    photo: meta.photo || null
   });
 
   fcAddSection.classList.add('hidden');
@@ -336,6 +526,7 @@ async function openPlacedFieldCard(instanceId) {
 async function openCatalogFieldCard(item) {
   const curated = state.catalogById.get(item.id);
   state.modalContext = { type: 'catalog', item: curated || item };
+  fieldBackdrop.classList.remove('is-docked');
 
   populateBaseFieldCard({
     commonName: item.commonName,
@@ -350,7 +541,7 @@ async function openCatalogFieldCard(item) {
       ? curated.habitat
       : 'General habitat lookup is curated per starter species (biome matching coming in Phase 2).',
     sources: curated ? curated.specialistSources : [{ label: 'iNaturalist', url: item.inatUrl }],
-    photo: item.photo || null
+    photo: item.photo || (curated ? curated.photo || null : null)
   });
 
   fcOwnerFooter.classList.add('hidden');
@@ -425,9 +616,13 @@ function renderQuickChips(taxonomyStr, anatomyStr) {
   if (ranks.length >= 5) chips.push(`Family: ${ranks[4]}`);
   else if (ranks.length >= 3) chips.push(`Class: ${ranks[2]}`);
 
-  const legMatch = String(anatomyStr || '').match(/\b(\d+)\s+(?:black\s+)?((?:jointed|thoracic)\s+)?legs\b/i);
+  const legMatch = String(anatomyStr || '').match(/\b(\d+)\s+(?:black\s+|banded\s+)?((?:jointed|thoracic)\s+)?legs\b/i);
   if (legMatch) {
-    chips.push(`${legMatch[1]} ${legMatch[2] || ''}legs`.replace(/\s+/g, ' '));
+    if (Number(legMatch[1]) === 0) {
+      chips.push('Muscular foot');
+    } else {
+      chips.push(`${legMatch[1]} ${legMatch[2] || ''}legs`.replace(/\s+/g, ' '));
+    }
   }
 
   chips.slice(0, 3).forEach((label) => {
@@ -546,7 +741,11 @@ async function enrichFieldCardWithVerification(scientificName, inatTaxonId) {
 
 function closeFieldCard() {
   fieldBackdrop.classList.add('hidden');
+  fieldBackdrop.classList.remove('is-docked');
   state.modalContext = null;
+  if (state.selectedInstanceId) {
+    scene3d.selectSpecimen(null);
+  }
 }
 
 // --- Event Listeners ---
@@ -576,11 +775,17 @@ copyShareBtn.addEventListener('click', async () => {
   }
 });
 
-openSearchBtn.addEventListener('click', () => {
-  searchDrawer.classList.remove('hidden');
-  searchInput.focus();
+openSearchBtn.addEventListener('click', openSearchDrawer);
+closeSearchBtn.addEventListener('click', closeSearchDrawer);
+drawerBackdrop.addEventListener('click', closeSearchDrawer);
+
+searchInput.addEventListener('input', () => {
+  clearTimeout(state.searchDebounceTimer);
+  const query = searchInput.value.trim();
+  state.searchDebounceTimer = setTimeout(() => {
+    runSearch(query);
+  }, 350);
 });
-closeSearchBtn.addEventListener('click', () => searchDrawer.classList.add('hidden'));
 
 searchForm.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -596,6 +801,13 @@ categoryPills.addEventListener('click', (e) => {
   runSearch(searchInput.value.trim());
 });
 
+readyOnlyBtn.addEventListener('click', () => {
+  state.readyOnly = !state.readyOnly;
+  readyOnlyBtn.setAttribute('aria-pressed', String(state.readyOnly));
+  readyOnlyBtn.classList.toggle('active', state.readyOnly);
+  renderSearchResults(state.lastSearchResults, state.lastUpstreamError);
+});
+
 fcTabsEl.addEventListener('click', (e) => {
   const tabBtn = e.target.closest('.fc-tab');
   if (!tabBtn) return;
@@ -609,13 +821,23 @@ fieldBackdrop.addEventListener('click', (e) => {
 
 fcRemoveBtn.addEventListener('click', async () => {
   if (!state.modalContext || state.modalContext.type !== 'placed') return;
-  const next = state.terrarium.specimens.filter(
-    (s) => s.instanceId !== state.modalContext.instanceId
-  );
+  const previousSpecimens = [...state.terrarium.specimens];
+  const removed = previousSpecimens.find((s) => s.instanceId === state.modalContext.instanceId);
+  const removedMeta = removed ? state.catalogById.get(removed.speciesId) : null;
+  const removedName = removedMeta ? removedMeta.commonName : 'specimen';
+
+  const next = previousSpecimens.filter((s) => s.instanceId !== state.modalContext.instanceId);
   const ok = await saveTerrariumChanges(next);
   if (ok) {
-    showToast('Specimen removed from terrarium.');
     closeFieldCard();
+    showToast(`Removed ${removedName}.`, {
+      actionLabel: 'Undo',
+      duration: 5500,
+      onAction: async () => {
+        const restored = await saveTerrariumChanges(previousSpecimens);
+        if (restored) showToast(`Restored ${removedName}!`);
+      }
+    });
   }
 });
 
@@ -634,7 +856,7 @@ fcAddToTankBtn.addEventListener('click', async () => {
   const newInstance = {
     instanceId: 'spec-' + Math.random().toString(36).slice(2, 10),
     speciesId: item.id,
-    nickname: item.commonName.split(' ').pop(),
+    nickname: '',
     note: `verified ${item.scientificName}!`,
     x: -3.1 + Math.random() * 6.2,
     z: -0.6 + Math.random() * 2.2,
@@ -644,7 +866,7 @@ fcAddToTankBtn.addEventListener('click', async () => {
   if (ok) {
     showToast(`Added ${item.commonName} to your terrarium!`);
     closeFieldCard();
-    searchDrawer.classList.add('hidden');
+    closeSearchDrawer();
   }
 });
 
@@ -688,7 +910,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!fieldBackdrop.classList.contains('hidden')) closeFieldCard();
     else if (!newModalBackdrop.classList.contains('hidden')) newModalBackdrop.classList.add('hidden');
-    else if (!searchDrawer.classList.contains('hidden')) searchDrawer.classList.add('hidden');
+    else if (!searchDrawer.classList.contains('hidden')) closeSearchDrawer();
     return;
   }
   if (

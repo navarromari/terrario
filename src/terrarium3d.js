@@ -924,6 +924,15 @@ export class TerrariumScene {
     this.hoveredInstanceId = null;
     this.dofEnabled = true;
     this.swayPlants = [];
+    this.reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.defaultCameraPos = new THREE.Vector3();
+    this.defaultTarget = new THREE.Vector3(0, 2.08, 0.0);
+    this.cameraTween = null;
+    this.isTabHidden = typeof document !== 'undefined' ? document.hidden : false;
+    this.rafId = null;
 
     // Tight elliptical obstacle colliders on the floor (refined automatically on Tripo GLB load)
     this.obstacles = [
@@ -1022,7 +1031,8 @@ export class TerrariumScene {
 
     this.camera = new THREE.PerspectiveCamera(34, aspect, 0.08, 45);
     const dist = this._computeTightCameraDistance(aspect);
-    this.camera.position.set(0, 2.38, Z_FRONT + dist);
+    this.defaultCameraPos.set(0, 2.38, Z_FRONT + dist);
+    this.camera.position.copy(this.defaultCameraPos);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setSize(width, height);
@@ -1036,7 +1046,7 @@ export class TerrariumScene {
     this.scene.environment = buildTerrariumEnvironmentMap(this.renderer);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.target.set(0, 2.08, 0.0);
+    this.controls.target.copy(this.defaultTarget);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
     this.controls.enablePan = false;
@@ -1046,6 +1056,9 @@ export class TerrariumScene {
     this.controls.maxPolarAngle = Math.PI * 0.505;
     this.controls.minAzimuthAngle = -0.26;
     this.controls.maxAzimuthAngle = 0.26;
+    this.controls.addEventListener('start', () => {
+      this.cameraTween = null;
+    });
     this.controls.update();
 
     this.composer = new EffectComposer(this.renderer);
@@ -2115,6 +2128,20 @@ export class TerrariumScene {
 
   _initEvents() {
     window.addEventListener('resize', () => this._handleResize());
+    document.addEventListener('visibilitychange', () => {
+      this.isTabHidden = document.hidden;
+      if (this.isTabHidden) {
+        if (this.rafId !== null) {
+          cancelAnimationFrame(this.rafId);
+          this.rafId = null;
+        }
+      } else {
+        this.clock.getDelta();
+        if (this.rafId === null) {
+          this._animate();
+        }
+      }
+    });
 
     const dom = this.renderer.domElement;
     dom.addEventListener('pointerdown', (e) => {
@@ -2163,7 +2190,10 @@ export class TerrariumScene {
   _handleResize() {
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
-    this.camera.aspect = width / height;
+    const aspect = width / height;
+    const dist = this._computeTightCameraDistance(aspect);
+    this.defaultCameraPos.set(0, 2.38, Z_FRONT + dist);
+    this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
     this.composer.setSize(width, height);
@@ -2178,6 +2208,39 @@ export class TerrariumScene {
 
   selectSpecimen(instanceId) {
     this.selectedInstanceId = instanceId || null;
+
+    if (!this.reducedMotion) {
+      if (this.selectedInstanceId) {
+        const actor = this.actors.get(this.selectedInstanceId);
+        if (actor) {
+          const p = actor.rig.getBodyCenterWorldPos
+            ? actor.rig.getBodyCenterWorldPos()
+            : actor.rig.getHeadWorldPos();
+          const width = this.container.clientWidth || window.innerWidth;
+          const height = this.container.clientHeight || window.innerHeight;
+          const focusDist = 3.15;
+          let offsetX = 0;
+          if (width > 760) {
+            const halfH = focusDist * Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
+            const halfW = halfH * (width / height);
+            offsetX = halfW * 0.36;
+          }
+          const tx = THREE.MathUtils.clamp(p.x + offsetX, -2.6, 2.8);
+          const ty = THREE.MathUtils.clamp(p.y + 0.16, 1.0, 2.0);
+          const tz = THREE.MathUtils.clamp(p.z, -1.0, 1.8);
+          this.cameraTween = {
+            pos: new THREE.Vector3(tx, ty + 0.88, tz + focusDist),
+            target: new THREE.Vector3(tx, ty, tz)
+          };
+        }
+      } else {
+        this.cameraTween = {
+          pos: this.defaultCameraPos.clone(),
+          target: this.defaultTarget.clone()
+        };
+      }
+    }
+
     if (this.onSelectSpecimen) {
       this.onSelectSpecimen(this.selectedInstanceId);
     }
@@ -2260,17 +2323,37 @@ export class TerrariumScene {
   }
 
   _animate() {
-    requestAnimationFrame(() => this._animate());
+    if (!this.isTabHidden) {
+      this.rafId = requestAnimationFrame(() => this._animate());
+    } else {
+      this.rafId = null;
+    }
     const dt = Math.min(0.05, this.clock.getDelta());
     const elapsed = this.clock.elapsedTime;
 
-    if (this.motes) {
-      this.motes.rotation.y = Math.sin(elapsed * 0.14) * 0.05;
-      this.motes.position.y = Math.sin(elapsed * 0.55) * 0.03;
+    if (!this.reducedMotion) {
+      if (this.motes) {
+        this.motes.rotation.y = Math.sin(elapsed * 0.14) * 0.05;
+        this.motes.position.y = Math.sin(elapsed * 0.55) * 0.03;
+      }
+      this.swayPlants.forEach((p) => {
+        p.group.rotation.z = Math.sin(elapsed * 1.15 + p.phase) * p.amp;
+      });
     }
-    this.swayPlants.forEach((p) => {
-      p.group.rotation.z = Math.sin(elapsed * 1.15 + p.phase) * p.amp;
-    });
+
+    if (this.cameraTween) {
+      const alpha = 1 - Math.exp(-5.5 * dt);
+      this.camera.position.lerp(this.cameraTween.pos, alpha);
+      this.controls.target.lerp(this.cameraTween.target, alpha);
+      if (
+        this.camera.position.distanceTo(this.cameraTween.pos) < 0.015 &&
+        this.controls.target.distanceTo(this.cameraTween.target) < 0.015
+      ) {
+        this.camera.position.copy(this.cameraTween.pos);
+        this.controls.target.copy(this.cameraTween.target);
+        this.cameraTween = null;
+      }
+    }
 
     this._updateActors(dt, elapsed);
     this.controls.update();

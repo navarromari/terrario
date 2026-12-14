@@ -202,65 +202,98 @@ class IKLeg {
  *    - Distance/angle-constrained spine chain + Metachronal Wave Gait
  * ============================================================================ */
 
-function createIsopodCarapaceMaps() {
+function createIsopodCarapaceMaps(palette = 'vulgare') {
   const size = 256;
-
-  // Glossy charcoal-black / deep graphite-slate carapace matching real Armadillidium vulgare
-  // + thin cool silver-grey translucent rim along bottom scalloped edges & posterior lip
   const diffCanvas = document.createElement('canvas');
   diffCanvas.width = size;
   diffCanvas.height = size;
   const ctx = diffCanvas.getContext('2d');
 
   const grad = ctx.createLinearGradient(0, 0, size, 0);
-  grad.addColorStop(0.0, '#8c8992');
-  grad.addColorStop(0.045, '#59565e');
-  grad.addColorStop(0.085, '#3e3c42');
-  grad.addColorStop(0.24, '#2f2d33');
-  grad.addColorStop(0.5, '#222024');
-  grad.addColorStop(0.76, '#2f2d33');
-  grad.addColorStop(0.915, '#3e3c42');
-  grad.addColorStop(0.955, '#59565e');
-  grad.addColorStop(1.0, '#8c8992');
+  if (palette === 'ducky-yellow') {
+    grad.addColorStop(0.0, '#fff2b8');
+    grad.addColorStop(0.08, '#ffd954');
+    grad.addColorStop(0.3, '#f6c42d');
+    grad.addColorStop(0.5, '#eab31f');
+    grad.addColorStop(0.7, '#f6c42d');
+    grad.addColorStop(0.92, '#ffd954');
+    grad.addColorStop(1.0, '#fff2b8');
+  } else if (palette === 'ducky-slate') {
+    grad.addColorStop(0.0, '#ece4ce');
+    grad.addColorStop(0.06, '#d6ceb8');
+    grad.addColorStop(0.14, '#7d7f88');
+    grad.addColorStop(0.5, '#5b5e67');
+    grad.addColorStop(0.86, '#7d7f88');
+    grad.addColorStop(0.94, '#d6ceb8');
+    grad.addColorStop(1.0, '#ece4ce');
+  } else {
+    grad.addColorStop(0.0, '#8c8992');
+    grad.addColorStop(0.045, '#59565e');
+    grad.addColorStop(0.085, '#3e3c42');
+    grad.addColorStop(0.24, '#2f2d33');
+    grad.addColorStop(0.5, '#222024');
+    grad.addColorStop(0.76, '#2f2d33');
+    grad.addColorStop(0.915, '#3e3c42');
+    grad.addColorStop(0.955, '#59565e');
+    grad.addColorStop(1.0, '#8c8992');
+  }
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
-  // Dark AO crease under anterior overlap (v=1, top of canvas) + thin silver-grey posterior lip (v=0, bottom)
   const vGrad = ctx.createLinearGradient(0, 0, 0, size);
-  vGrad.addColorStop(0.0, 'rgba(8, 8, 10, 0.72)');
+  vGrad.addColorStop(0.0, 'rgba(18, 14, 12, 0.45)');
   vGrad.addColorStop(0.24, 'rgba(0, 0, 0, 0)');
   vGrad.addColorStop(0.92, 'rgba(0, 0, 0, 0)');
-  vGrad.addColorStop(0.965, 'rgba(140, 137, 146, 0.35)');
-  vGrad.addColorStop(1.0, 'rgba(155, 152, 162, 0.7)');
+  vGrad.addColorStop(
+    0.965,
+    palette === 'ducky-yellow'
+      ? 'rgba(255, 245, 196, 0.35)'
+      : 'rgba(195, 190, 180, 0.32)'
+  );
+  vGrad.addColorStop(
+    1.0,
+    palette === 'ducky-yellow'
+      ? 'rgba(255, 248, 212, 0.7)'
+      : 'rgba(215, 210, 200, 0.58)'
+  );
   ctx.fillStyle = vGrad;
   ctx.fillRect(0, 0, size, size);
 
-  // Subtle sparse pale cream-yellow dorsal flecks matching Russell Pfau's A. vulgare reference photo
-  for (let i = 0; i < 16; i++) {
-    const sx = size * (0.38 + Math.random() * 0.24);
-    const sy = 64 + Math.random() * (size - 102);
-    const sr = 2.0 + Math.random() * 3.6;
-    const g = ctx.createRadialGradient(sx, sy, 0.4, sx, sy, sr);
-    g.addColorStop(0, 'rgba(220, 214, 152, 0.86)');
-    g.addColorStop(0.65, 'rgba(205, 196, 134, 0.62)');
-    g.addColorStop(1, 'rgba(205, 196, 134, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-    ctx.fill();
+  if (palette === 'vulgare') {
+    for (let i = 0; i < 16; i++) {
+      const sx = size * (0.38 + Math.random() * 0.24);
+      const sy = 64 + Math.random() * (size - 102);
+      const sr = 2.0 + Math.random() * 3.6;
+      const g = ctx.createRadialGradient(sx, sy, 0.4, sx, sy, sr);
+      g.addColorStop(0, 'rgba(220, 214, 152, 0.86)');
+      g.addColorStop(0.65, 'rgba(205, 196, 134, 0.62)');
+      g.addColorStop(1, 'rgba(205, 196, 134, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
-  // Glossy chitin sheen on dorsal armor, softly diffused along the thin silver-grey rim
   const roughCanvas = document.createElement('canvas');
   roughCanvas.width = size;
   roughCanvas.height = size;
   const rctx = roughCanvas.getContext('2d');
   const rGrad = rctx.createLinearGradient(0, 0, size, 0);
-  rGrad.addColorStop(0.0, '#9a9a9a');
-  rGrad.addColorStop(0.07, '#585858');
-  rGrad.addColorStop(0.5, '#464646');
-  rGrad.addColorStop(0.93, '#585858');
-  rGrad.addColorStop(1.0, '#9a9a9a');
+  if (palette === 'vulgare') {
+    rGrad.addColorStop(0.0, '#9a9a9a');
+    rGrad.addColorStop(0.07, '#585858');
+    rGrad.addColorStop(0.5, '#464646');
+    rGrad.addColorStop(0.93, '#585858');
+    rGrad.addColorStop(1.0, '#9a9a9a');
+  } else {
+    // Slightly softer semi-matte satin finish on tropical Cubaris shell
+    rGrad.addColorStop(0.0, '#b5b5b5');
+    rGrad.addColorStop(0.1, '#848484');
+    rGrad.addColorStop(0.5, '#747474');
+    rGrad.addColorStop(0.9, '#848484');
+    rGrad.addColorStop(1.0, '#b5b5b5');
+  }
   rctx.fillStyle = rGrad;
   rctx.fillRect(0, 0, size, size);
 
@@ -331,7 +364,12 @@ function createShingledTergiteGeometry(width, height, length, flare = 0.024, opt
   return geo;
 }
 
-function advanceWanderSteering(rig, dt, otherRigs, { yawRate, minAlign, defaultTargetFn }) {
+function advanceWanderSteering(
+  rig,
+  dt,
+  otherRigs,
+  { yawRate, minAlign, defaultTargetFn, walkSpeed = 0.2 }
+) {
   rig.waitTimer -= dt;
 
   let sepX = 0;
@@ -373,7 +411,7 @@ function advanceWanderSteering(rig, dt, otherRigs, { yawRate, minAlign, defaultT
 
     rig.yaw += diff * Math.min(1, dt * yawRate);
     const alignment = Math.max(minAlign, Math.cos(diff));
-    const speed = 0.2 * alignment * Math.max(0.35, rig.speedFactor);
+    const speed = walkSpeed * alignment * Math.max(0.35, rig.speedFactor);
     const step = Math.min(dist, speed * dt);
 
     const nextX = rig.pos.x + Math.sin(rig.yaw) * step;
@@ -415,41 +453,63 @@ function advanceWanderSteering(rig, dt, otherRigs, { yawRate, minAlign, defaultT
 }
 
 export class ArmadillidiumRig {
-  constructor({ x, z, rotationY, sampleGroundY, walkZone, instanceId }) {
+  constructor({ x, z, rotationY, sampleGroundY, walkZone, instanceId, variant = 'vulgare' }) {
     this.sampleGroundY = sampleGroundY;
     this.walkZone = walkZone || null;
     this.instanceId = instanceId;
+    this.variant = variant;
+    this.isDucky = variant === 'rubber-ducky';
+    this.sizeScale = this.isDucky ? 0.88 : 1.0;
     this.worldGroup = new THREE.Group();
     this.root = this.worldGroup;
 
-    const { map, roughnessMap } = createIsopodCarapaceMaps();
-    this.carapaceTex = map;
-    this.carapaceRoughTex = roughnessMap;
+    const primaryMaps = createIsopodCarapaceMaps(this.isDucky ? 'ducky-slate' : 'vulgare');
+    this.carapaceTex = primaryMaps.map;
+    this.carapaceRoughTex = primaryMaps.roughnessMap;
 
     this.carapaceMat = new THREE.MeshPhysicalMaterial({
       map: this.carapaceTex,
       roughnessMap: this.carapaceRoughTex,
-      roughness: 0.28,
+      roughness: this.isDucky ? 0.42 : 0.28,
       metalness: 0.03,
-      clearcoat: 0.68,
-      clearcoatRoughness: 0.2,
+      clearcoat: this.isDucky ? 0.42 : 0.68,
+      clearcoatRoughness: 0.24,
       envMapIntensity: 0.58,
       side: THREE.DoubleSide
     });
+
+    if (this.isDucky) {
+      const yellowMaps = createIsopodCarapaceMaps('ducky-yellow');
+      this.duckyYellowTex = yellowMaps.map;
+      this.duckyYellowRoughTex = yellowMaps.roughnessMap;
+      this.headCarapaceMat = new THREE.MeshPhysicalMaterial({
+        map: this.duckyYellowTex,
+        roughnessMap: this.duckyYellowRoughTex,
+        roughness: 0.4,
+        metalness: 0.02,
+        clearcoat: 0.42,
+        clearcoatRoughness: 0.22,
+        envMapIntensity: 0.58,
+        side: THREE.DoubleSide
+      });
+    } else {
+      this.headCarapaceMat = this.carapaceMat;
+    }
+
     this.rimMat = new THREE.MeshStandardMaterial({
-      color: 0x6f6d75,
+      color: this.isDucky ? 0xf2c63b : 0x6f6d75,
       roughness: 0.42
     });
     this.legMat = new THREE.MeshStandardMaterial({
-      color: 0x454349,
+      color: this.isDucky ? 0xd9c2a3 : 0x454349,
       roughness: 0.44
     });
     this.jointMat = new THREE.MeshStandardMaterial({
-      color: 0x36343a,
+      color: this.isDucky ? 0xc7ae8e : 0x36343a,
       roughness: 0.46
     });
     this.footMat = new THREE.MeshStandardMaterial({
-      color: 0x252328,
+      color: this.isDucky ? 0xa3896b : 0x252328,
       roughness: 0.5
     });
     this.eyeMat = new THREE.MeshPhysicalMaterial({
@@ -485,20 +545,21 @@ export class ArmadillidiumRig {
     this.ballAnchorX = x;
     this.ballAnchorZ = z;
     this.ballYaw = this.yaw;
-    this.ballOuterRadius = 0.205;
+    this.ballOuterRadius = 0.205 * this.sizeScale;
 
     this._buildBody();
     this._resetChainPose();
   }
 
   _buildBody() {
+    const s = this.sizeScale;
     // 0: Cephalon (rounded head shield nesting smoothly into Pereonite 1)
     const headGroup = new THREE.Group();
     headGroup.rotation.order = 'YXZ';
-    const headGeo = createShingledTergiteGeometry(0.29, 0.125, 0.15, 0.014);
+    const headGeo = createShingledTergiteGeometry(0.29 * s, 0.125 * s, 0.15 * s, 0.014 * s);
     this.geometriesToDispose.push(headGeo);
-    const headDome = new THREE.Mesh(headGeo, this.carapaceMat);
-    headDome.position.set(0, 0, -0.01);
+    const headDome = new THREE.Mesh(headGeo, this.headCarapaceMat);
+    headDome.position.set(0, 0, -0.01 * s);
     headDome.castShadow = true;
     headDome.receiveShadow = true;
     headGroup.add(headDome);
@@ -506,17 +567,17 @@ export class ArmadillidiumRig {
     // Rounded anterior brow cap
     const brow = new THREE.Mesh(
       new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
-      this.carapaceMat
+      this.headCarapaceMat
     );
-    brow.scale.set(0.142, 0.115, 0.085);
-    brow.position.set(0, 0.002, 0.042);
+    brow.scale.set(0.142 * s, 0.115 * s, 0.085 * s);
+    brow.position.set(0, 0.002 * s, 0.042 * s);
     brow.castShadow = true;
     headGroup.add(brow);
 
     // Glossy jet-black bead eyes
     for (const side of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.023, 10, 10), this.eyeMat);
-      eye.position.set(side * 0.122, 0.048, 0.072);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.023 * s, 10, 10), this.eyeMat);
+      eye.position.set(side * 0.122 * s, 0.048 * s, 0.072 * s);
       headGroup.add(eye);
     }
 
@@ -524,27 +585,27 @@ export class ArmadillidiumRig {
     this.antennae = [];
     for (const side of [-1, 1]) {
       const basePivot = new THREE.Group();
-      basePivot.position.set(side * 0.055, 0.022, 0.095);
+      basePivot.position.set(side * 0.055 * s, 0.022 * s, 0.095 * s);
 
       const scape = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0055, 0.0085, 0.075, 6),
+        new THREE.CylinderGeometry(0.0055 * s, 0.0085 * s, 0.075 * s, 6),
         this.legMat
       );
       scape.rotation.x = Math.PI * 0.48;
       scape.rotation.z = -side * 0.34;
-      scape.position.set(side * 0.014, 0.006, 0.036);
+      scape.position.set(side * 0.014 * s, 0.006 * s, 0.036 * s);
       scape.castShadow = true;
       basePivot.add(scape);
 
       const flagellumPivot = new THREE.Group();
-      flagellumPivot.position.set(side * 0.026, 0.012, 0.068);
+      flagellumPivot.position.set(side * 0.026 * s, 0.012 * s, 0.068 * s);
       const flagellum = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0025, 0.0055, 0.115, 6),
+        new THREE.CylinderGeometry(0.0025 * s, 0.0055 * s, 0.115 * s, 6),
         this.footMat
       );
       flagellum.rotation.x = Math.PI * 0.56;
       flagellum.rotation.z = -side * 0.38;
-      flagellum.position.set(side * 0.024, -0.014, 0.052);
+      flagellum.position.set(side * 0.024 * s, -0.014 * s, 0.052 * s);
       flagellum.castShadow = true;
       flagellumPivot.add(flagellum);
       basePivot.add(flagellumPivot);
@@ -557,21 +618,21 @@ export class ArmadillidiumRig {
     this.nodes.push({
       mesh: headGroup,
       spacing: 0,
-      rideHeight: 0.062,
-      domeHeight: 0.125,
+      rideHeight: 0.062 * s,
+      domeHeight: 0.125 * s,
       pos: new THREE.Vector3(),
       yaw: this.yaw
     });
 
     // 1..7: EXACTLY 7 tightly shingled Pereonites, each with 1 pair of slender IK legs (14 legs)
     const pereoniteSpecs = [
-      { w: 0.345, h: 0.145, l: 0.124, flare: 0.026, spacing: 0.064, frontSweep: 0.032 },
-      { w: 0.38, h: 0.16, l: 0.122, flare: 0.028, spacing: 0.066 },
-      { w: 0.398, h: 0.168, l: 0.124, flare: 0.03, spacing: 0.068 },
-      { w: 0.402, h: 0.17, l: 0.124, flare: 0.03, spacing: 0.068 },
-      { w: 0.392, h: 0.164, l: 0.122, flare: 0.028, spacing: 0.066 },
-      { w: 0.372, h: 0.155, l: 0.118, flare: 0.026, spacing: 0.064 },
-      { w: 0.342, h: 0.142, l: 0.114, flare: 0.024, spacing: 0.062 }
+      { w: 0.345 * s, h: 0.145 * s, l: 0.124 * s, flare: 0.026 * s, spacing: 0.064 * s, frontSweep: 0.032 * s },
+      { w: 0.38 * s, h: 0.16 * s, l: 0.122 * s, flare: 0.028 * s, spacing: 0.066 * s },
+      { w: 0.398 * s, h: 0.168 * s, l: 0.124 * s, flare: 0.03 * s, spacing: 0.068 * s },
+      { w: 0.402 * s, h: 0.17 * s, l: 0.124 * s, flare: 0.03 * s, spacing: 0.068 * s },
+      { w: 0.392 * s, h: 0.164 * s, l: 0.122 * s, flare: 0.028 * s, spacing: 0.066 * s },
+      { w: 0.372 * s, h: 0.155 * s, l: 0.118 * s, flare: 0.026 * s, spacing: 0.064 * s },
+      { w: 0.342 * s, h: 0.142 * s, l: 0.114 * s, flare: 0.024 * s, spacing: 0.062 * s }
     ];
 
     pereoniteSpecs.forEach((spec, idx) => {
@@ -579,7 +640,8 @@ export class ArmadillidiumRig {
         frontSweep: spec.frontSweep || 0
       });
       this.geometriesToDispose.push(geo);
-      const plate = new THREE.Mesh(geo, this.carapaceMat);
+      const plateMat = this.isDucky && idx === 0 ? this.headCarapaceMat : this.carapaceMat;
+      const plate = new THREE.Mesh(geo, plateMat);
       plate.rotation.order = 'YXZ';
       plate.castShadow = true;
       plate.receiveShadow = true;
@@ -588,7 +650,7 @@ export class ArmadillidiumRig {
       this.nodes.push({
         mesh: plate,
         spacing: spec.spacing,
-        rideHeight: 0.064,
+        rideHeight: 0.064 * s,
         domeHeight: spec.h,
         pos: new THREE.Vector3(),
         yaw: this.yaw
@@ -597,17 +659,17 @@ export class ArmadillidiumRig {
       const pair = [];
       for (const side of [-1, 1]) {
         const leg = new IKLeg({
-          hipLocal: new THREE.Vector3(side * (spec.w * 0.28), 0.012, 0),
-          restFootLocal: new THREE.Vector3(side * (spec.w * 0.49), -0.064, 0.012),
+          hipLocal: new THREE.Vector3(side * (spec.w * 0.28), 0.012 * s, 0),
+          restFootLocal: new THREE.Vector3(side * (spec.w * 0.49), -0.064 * s, 0.012 * s),
           poleLocal: new THREE.Vector3(side * 0.88, 0.72, 0.08),
-          femurLen: 0.078,
-          tibiaLen: 0.088,
-          stepHeight: 0.034,
+          femurLen: 0.078 * s,
+          tibiaLen: 0.088 * s,
+          stepHeight: 0.034 * s,
           stepDuration: 0.15,
           legMat: this.legMat,
           jointMat: this.jointMat,
           footMat: this.footMat,
-          thickness: 0.0085
+          thickness: 0.0085 * s
         });
         this.worldGroup.add(leg.group);
         this.legs.push(leg);
@@ -618,17 +680,18 @@ export class ArmadillidiumRig {
 
     // 8..12: 5 narrower overlapping Pleonites tapering into blunt flush Pleotelson & Uropods
     const pleoniteSpecs = [
-      { w: 0.308, h: 0.125, l: 0.088, flare: 0.02, spacing: 0.05 },
-      { w: 0.272, h: 0.11, l: 0.082, flare: 0.018, spacing: 0.045 },
-      { w: 0.232, h: 0.095, l: 0.075, flare: 0.015, spacing: 0.042 },
-      { w: 0.19, h: 0.08, l: 0.07, flare: 0.012, spacing: 0.038 },
-      { w: 0.146, h: 0.062, l: 0.072, flare: 0.008, spacing: 0.036, isTelson: true }
+      { w: 0.308 * s, h: 0.125 * s, l: 0.088 * s, flare: 0.02 * s, spacing: 0.05 * s },
+      { w: 0.272 * s, h: 0.11 * s, l: 0.082 * s, flare: 0.018 * s, spacing: 0.045 * s },
+      { w: 0.232 * s, h: 0.095 * s, l: 0.075 * s, flare: 0.015 * s, spacing: 0.042 * s },
+      { w: 0.19 * s, h: 0.08 * s, l: 0.07 * s, flare: 0.012 * s, spacing: 0.038 * s },
+      { w: 0.146 * s, h: 0.062 * s, l: 0.072 * s, flare: 0.008 * s, spacing: 0.036 * s, isTelson: true }
     ];
 
     pleoniteSpecs.forEach((spec) => {
       const geo = createShingledTergiteGeometry(spec.w, spec.h, spec.l, spec.flare);
       this.geometriesToDispose.push(geo);
-      const plate = new THREE.Mesh(geo, this.carapaceMat);
+      const plateMat = spec.isTelson ? this.headCarapaceMat : this.carapaceMat;
+      const plate = new THREE.Mesh(geo, plateMat);
       plate.rotation.order = 'YXZ';
       plate.castShadow = true;
       plate.receiveShadow = true;
@@ -637,18 +700,18 @@ export class ArmadillidiumRig {
         // Rounded flush tail dome + broad square Armadillidiidae uropods (no protruding spike)
         const tailCap = new THREE.Mesh(
           new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
-          this.carapaceMat
+          this.headCarapaceMat
         );
-        tailCap.scale.set(0.072, 0.056, 0.055);
-        tailCap.position.set(0, 0, -0.02);
+        tailCap.scale.set(0.072 * s, 0.056 * s, 0.055 * s);
+        tailCap.position.set(0, 0, -0.02 * s);
         tailCap.castShadow = true;
         plate.add(tailCap);
 
         const uropodGeo = new THREE.SphereGeometry(1, 10, 8);
         for (const side of [-1, 1]) {
           const u = new THREE.Mesh(uropodGeo, this.rimMat);
-          u.scale.set(0.025, 0.01, 0.022);
-          u.position.set(side * 0.034, 0.012, -0.038);
+          u.scale.set(0.025 * s, 0.01 * s, 0.022 * s);
+          u.position.set(side * 0.034 * s, 0.012 * s, -0.038 * s);
           plate.add(u);
         }
       }
@@ -657,7 +720,7 @@ export class ArmadillidiumRig {
       this.nodes.push({
         mesh: plate,
         spacing: spec.spacing,
-        rideHeight: 0.058,
+        rideHeight: 0.058 * s,
         domeHeight: spec.h,
         pos: new THREE.Vector3(),
         yaw: this.yaw
@@ -665,7 +728,7 @@ export class ArmadillidiumRig {
     });
 
     // Dark matte inner core seals lateral poles when rolled into a sphere
-    const ballCoreGeo = new THREE.SphereGeometry(0.142, 16, 12);
+    const ballCoreGeo = new THREE.SphereGeometry(0.142 * s, 16, 12);
     this.geometriesToDispose.push(ballCoreGeo);
     this.ballCore = new THREE.Mesh(
       ballCoreGeo,
@@ -878,7 +941,7 @@ export class ArmadillidiumRig {
   }
 
   update(dt, elapsed, isPaused, otherRigs = [], isHovered = false) {
-    if (isHovered && !isPaused) {
+    if (isHovered) {
       this.triggerBallMode(0.45);
     }
 
@@ -890,39 +953,37 @@ export class ArmadillidiumRig {
           this.ballState = 'hold';
         }
       } else if (this.ballState === 'hold') {
-        if (!isPaused && !isHovered) {
+        if (!isHovered) {
           this.ballHoldTimer -= dt;
           if (this.ballHoldTimer <= 0) {
             this.ballState = 'uncurl';
           }
         }
       } else if (this.ballState === 'uncurl') {
-        if (!isPaused) {
-          this.ballBlend = Math.max(0, this.ballBlend - dt / 0.42);
-          if (this.ballBlend <= 0) {
-            this.ballState = 'walk';
-            this.ballCooldown = 2.2;
-            this.ballCore.visible = false;
-            this._applyBallPose(elapsed);
-            this.pos.copy(this.nodes[0].pos);
-            this.yaw = this.nodes[0].yaw;
-            this.speedFactor = 0;
-            this.antennae.forEach((a) => a.basePivot.scale.setScalar(1));
-            this.legPairs.forEach((pairInfo, pairIndex) => {
-              const node = this.nodes[pairIndex + 1];
-              pairInfo.pair.forEach((leg) => {
-                leg.group.visible = true;
-                leg.snapToRest(node.mesh, this.sampleGroundY);
-              });
+        this.ballBlend = Math.max(0, this.ballBlend - dt / 0.42);
+        if (this.ballBlend <= 0) {
+          this.ballState = 'walk';
+          this.ballCooldown = 2.2;
+          this.ballCore.visible = false;
+          this._applyBallPose(elapsed);
+          this.pos.copy(this.nodes[0].pos);
+          this.yaw = this.nodes[0].yaw;
+          this.speedFactor = 0;
+          this.antennae.forEach((a) => a.basePivot.scale.setScalar(1));
+          this.legPairs.forEach((pairInfo, pairIndex) => {
+            const node = this.nodes[pairIndex + 1];
+            pairInfo.pair.forEach((leg) => {
+              leg.group.visible = true;
+              leg.snapToRest(node.mesh, this.sampleGroundY);
             });
-            if (this.walkZone) {
-              const nextTarget = this.walkZone.pickSafeTarget(this.pos.x, this.pos.z);
-              this.targetX = nextTarget.x;
-              this.targetZ = nextTarget.z;
-              this.waitTimer = 0.25;
-            }
-            return;
+          });
+          if (this.walkZone) {
+            const nextTarget = this.walkZone.pickSafeTarget(this.pos.x, this.pos.z);
+            this.targetX = nextTarget.x;
+            this.targetZ = nextTarget.z;
+            this.waitTimer = 0.25;
           }
+          return;
         }
       }
 
@@ -1047,6 +1108,8 @@ export class ArmadillidiumRig {
     scene.remove(this.worldGroup);
     this.carapaceTex.dispose();
     this.carapaceRoughTex.dispose();
+    if (this.duckyYellowTex) this.duckyYellowTex.dispose();
+    if (this.duckyYellowRoughTex) this.duckyYellowRoughTex.dispose();
     this.geometriesToDispose.forEach((g) => g.dispose());
   }
 }
@@ -1138,8 +1201,23 @@ function createLadybugElytraTexture() {
   return tex;
 }
 
-function createPlanarTopDomeGeometry(radiusX, heightY, radiusZ) {
-  const geo = new THREE.SphereGeometry(1, 36, 22, 0, Math.PI * 2, 0, Math.PI * 0.52);
+function createPlanarTopDomeGeometry(
+  radiusX,
+  heightY,
+  radiusZ,
+  phiStart = 0,
+  phiLength = Math.PI * 2,
+  widthSegments = 36
+) {
+  const geo = new THREE.SphereGeometry(
+    1,
+    widthSegments,
+    22,
+    phiStart,
+    phiLength,
+    0,
+    Math.PI * 0.52
+  );
   const pos = geo.attributes.position;
   const uv = geo.attributes.uv;
 
@@ -1208,7 +1286,16 @@ export class CoccinellaRig {
       metalness: 0.03,
       clearcoat: 1.0,
       clearcoatRoughness: 0.06,
-      envMapIntensity: 0.95
+      envMapIntensity: 0.95,
+      side: THREE.DoubleSide
+    });
+    this.wingMat = new THREE.MeshPhysicalMaterial({
+      color: 0x3b2c20,
+      roughness: 0.25,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.44,
+      side: THREE.DoubleSide
     });
     this.pronotumMat = new THREE.MeshPhysicalMaterial({
       map: this.pronotumTex,
@@ -1252,6 +1339,8 @@ export class CoccinellaRig {
     this.activeTripod = 0;
     this.tripodCooldown = 0;
     this.legs = [];
+    this.wingOpenBlend = 0;
+    this.geometriesToDispose = [];
 
     this._buildBody();
     this._snapToGround();
@@ -1262,13 +1351,59 @@ export class CoccinellaRig {
     this.bodyGroup.rotation.order = 'YXZ';
     this.worldGroup.add(this.bodyGroup);
 
-    // Cute compact oval convex 7-spot elytra dome facing strictly +Z
-    const elytraGeo = createPlanarTopDomeGeometry(0.225, 0.168, 0.25);
-    const elytra = new THREE.Mesh(elytraGeo, this.elytraMat);
-    elytra.position.set(0, 0.064, -0.035);
-    elytra.castShadow = true;
-    elytra.receiveShadow = true;
-    this.bodyGroup.add(elytra);
+    // Subtle dark glossy dorsal abdomen dome beneath the hinged elytra
+    const innerAbdGeo = new THREE.SphereGeometry(1, 16, 10);
+    this.geometriesToDispose.push(innerAbdGeo);
+    const innerAbd = new THREE.Mesh(innerAbdGeo, this.blackMat);
+    innerAbd.scale.set(0.175, 0.105, 0.215);
+    innerAbd.position.set(0, 0.088, -0.04);
+    innerAbd.castShadow = true;
+    innerAbd.receiveShadow = true;
+    this.bodyGroup.add(innerAbd);
+
+    // Delicate smoky-amber translucent hindwing ovals tucked under the elytra
+    const wingGeo = new THREE.CircleGeometry(1, 14);
+    this.geometriesToDispose.push(wingGeo);
+    this.hindWings = [];
+    for (const side of [-1, 1]) {
+      const wPivot = new THREE.Group();
+      wPivot.rotation.order = 'YXZ';
+      wPivot.position.set(side * 0.025, 0.148, 0.105);
+      wPivot.visible = false;
+
+      const wingMesh = new THREE.Mesh(wingGeo, this.wingMat);
+      wingMesh.rotation.x = -Math.PI / 2;
+      wingMesh.scale.set(0.095, 0.185, 1);
+      wingMesh.position.set(side * 0.045, 0, -0.155);
+      wPivot.add(wingMesh);
+
+      this.bodyGroup.add(wPivot);
+      this.hindWings.push({ side, pivot: wPivot });
+    }
+
+    // Hinged left & right 7-spot elytra dome halves facing strictly +Z
+    const leftElytronGeo = createPlanarTopDomeGeometry(0.225, 0.168, 0.25, -Math.PI * 0.5, Math.PI, 20);
+    const rightElytronGeo = createPlanarTopDomeGeometry(0.225, 0.168, 0.25, Math.PI * 0.5, Math.PI, 20);
+    this.geometriesToDispose.push(leftElytronGeo, rightElytronGeo);
+
+    this.elytraHalves = [];
+    for (const [side, geo] of [
+      [-1, leftElytronGeo],
+      [1, rightElytronGeo]
+    ]) {
+      const ePivot = new THREE.Group();
+      ePivot.rotation.order = 'YXZ';
+      ePivot.position.set(0, 0.14, 0.14);
+
+      const halfMesh = new THREE.Mesh(geo, this.elytraMat);
+      halfMesh.position.set(0, -0.076, -0.175);
+      halfMesh.castShadow = true;
+      halfMesh.receiveShadow = true;
+      ePivot.add(halfMesh);
+
+      this.bodyGroup.add(ePivot);
+      this.elytraHalves.push({ side, pivot: ePivot });
+    }
 
     // Dark ventral thorax/abdomen plate
     const belly = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), this.blackMat);
@@ -1431,6 +1566,27 @@ export class CoccinellaRig {
       a.pivot.rotation.x = Math.cos(elapsed * f * 1.2 + idx) * 0.11;
     });
 
+    const wingTarget = isHovered ? 1 : 0;
+    const wingRate = isHovered ? 7.5 : 5.5;
+    this.wingOpenBlend += (wingTarget - this.wingOpenBlend) * Math.min(1, dt * wingRate);
+    const wb = this.wingOpenBlend;
+    const w = wb * wb * (3 - 2 * wb);
+    const flutter = Math.sin(elapsed * 34 + this.phaseOffset) * 0.045 * w;
+
+    this.elytraHalves.forEach((h) => {
+      h.pivot.rotation.y = -h.side * 0.34 * w;
+      h.pivot.rotation.x = 0.28 * w + flutter;
+      h.pivot.rotation.z = h.side * 0.16 * w;
+    });
+    this.hindWings.forEach((hw, idx) => {
+      hw.pivot.visible = w > 0.06;
+      if (hw.pivot.visible) {
+        hw.pivot.rotation.y = -hw.side * (0.18 + 0.42 * w);
+        hw.pivot.rotation.x = 0.14 * w + Math.sin(elapsed * 52 + idx * 1.4) * 0.12 * w;
+        hw.pivot.scale.setScalar(0.55 + 0.45 * w);
+      }
+    });
+
     const tripods = [
       [0, 3, 4],
       [1, 2, 5]
@@ -1473,12 +1629,1266 @@ export class CoccinellaRig {
     scene.remove(this.worldGroup);
     this.elytraTex.dispose();
     this.pronotumTex.dispose();
+    this.geometriesToDispose.forEach((g) => g.dispose());
+  }
+}
+
+/* ============================================================================
+ * 3. GARDEN SNAIL (Cornu aspersum)
+ *    - Muscular gliding foot (0 legs) with gentle pedal-wave undulation
+ *    - Dextral logarithmic spiral shell (~4 whorls) with chestnut & cream bands
+ *    - 2 tall upper eyestalks (hover-retractable) + 2 lower oral feelers
+ * ============================================================================ */
+
+function createSnailShellTexture() {
+  const w = 512;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  // Warm golden-ochre to chestnut-walnut spiral bands
+  const vGrad = ctx.createLinearGradient(0, 0, 0, h);
+  vGrad.addColorStop(0.0, '#b88f54');
+  vGrad.addColorStop(0.2, '#6e4422');
+  vGrad.addColorStop(0.36, '#d9be88');
+  vGrad.addColorStop(0.55, '#4a2c16');
+  vGrad.addColorStop(0.74, '#c49b5f');
+  vGrad.addColorStop(0.9, '#6e4422');
+  vGrad.addColorStop(1.0, '#8d6238');
+  ctx.fillStyle = vGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Diagonal cream-ochre flame mottling & walnut zigzags across u = 0 .. 0.94
+  const bodyEnd = w * 0.94;
+  for (let i = 0; i < 82; i++) {
+    const x = (i / 82) * bodyEnd + (Math.random() - 0.5) * 5;
+    const y = Math.random() * h;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(235, 212, 164, 0.56)' : 'rgba(54, 30, 14, 0.52)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 4 + Math.random() * 6, 14 + Math.random() * 28, 0.34, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Subtle fine vertical axial growth lines across spiral surface
+  ctx.strokeStyle = 'rgba(42, 24, 12, 0.2)';
+  ctx.lineWidth = 1.5;
+  for (let gx = 8; gx < bodyEnd; gx += 7) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx + 2, h);
+    ctx.stroke();
+  }
+
+  // Reflected ivory-cream adult peristome lip along the aperture mouth (u = 0.94 .. 1.0)
+  const lipGrad = ctx.createLinearGradient(bodyEnd - 6, 0, w, 0);
+  lipGrad.addColorStop(0.0, 'rgba(243, 234, 210, 0)');
+  lipGrad.addColorStop(0.32, '#f3ead2');
+  lipGrad.addColorStop(1.0, '#fff9ea');
+  ctx.fillStyle = lipGrad;
+  ctx.fillRect(bodyEnd - 6, 0, w - (bodyEnd - 6), h);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+function createSnailSkinTexture() {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  const g = ctx.createLinearGradient(0, 0, size, 0);
+  g.addColorStop(0.0, '#cec09b');
+  g.addColorStop(0.2, '#a3936b');
+  g.addColorStop(0.5, '#7e704c');
+  g.addColorStop(0.8, '#a3936b');
+  g.addColorStop(1.0, '#cec09b');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+
+  // Soft pebbled gastropod skin tubercles
+  for (let i = 0; i < 180; i++) {
+    const px = Math.random() * size;
+    const py = Math.random() * size;
+    const r = 2 + Math.random() * 4.5;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(232, 222, 192, 0.35)' : 'rgba(72, 62, 40, 0.28)';
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createSnailShellGeometry() {
+  const uSteps = 96;
+  const vSteps = 22;
+  const turns = 3.75; // Ends at theta = 7.5*PI (-PI/2): aperture at bottom, facing strictly +Z forward
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let i = 0; i <= uSteps; i++) {
+    const u = i / uSteps; // 0 = spire apex (+X), 1 = mature aperture lip (+Z)
+    const theta = u * turns * Math.PI * 2;
+    const expFactor = Math.pow(u, 2.05);
+    const lipFlare = u > 0.94 ? Math.sin(((u - 0.94) / 0.06) * Math.PI * 0.5) * 0.011 : 0;
+    const tubeR = 0.008 + expFactor * 0.098 + lipFlare;
+    const helixR = Math.pow(u, 1.85) * 0.056;
+
+    // Compact rounded dextral spire to the snail's right (+X)
+    const cx = (1 - Math.pow(u, 1.35)) * 0.138 - 0.024;
+    const cy = Math.sin(theta) * helixR;
+    const cz = Math.cos(theta) * helixR;
+
+    const radY = Math.sin(theta);
+    const radZ = Math.cos(theta);
+
+    for (let j = 0; j <= vSteps; j++) {
+      const v = j / vSteps;
+      const phi = v * Math.PI * 2;
+      const cosP = Math.cos(phi);
+      const sinP = Math.sin(phi);
+
+      const x = cx + sinP * tubeR * 1.12;
+      const y = cy + radY * cosP * tubeR * 0.98;
+      const z = cz + radZ * cosP * tubeR * 0.98;
+
+      positions.push(x, y, z);
+      uvs.push(u, v);
+    }
+  }
+
+  const row = vSteps + 1;
+  for (let i = 0; i < uSteps; i++) {
+    for (let j = 0; j < vSteps; j++) {
+      const a = i * row + j;
+      const b = a + 1;
+      const c = a + row;
+      const d = c + 1;
+      indices.push(a, b, c);
+      indices.push(b, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return {
+    geo,
+    apertureCenter: new THREE.Vector3(-0.024, -0.056, 0),
+    apertureRadius: 0.108
+  };
+}
+
+export class CornuRig {
+  constructor({ x, z, rotationY, sampleGroundY, walkZone, instanceId }) {
+    this.sampleGroundY = sampleGroundY;
+    this.walkZone = walkZone || null;
+    this.instanceId = instanceId;
+    this.worldGroup = new THREE.Group();
+    this.root = this.worldGroup;
+
+    this.shellTex = createSnailShellTexture();
+    this.skinTex = createSnailSkinTexture();
+    this.geometriesToDispose = [];
+
+    this.shellMat = new THREE.MeshPhysicalMaterial({
+      map: this.shellTex,
+      roughness: 0.24,
+      clearcoat: 0.78,
+      clearcoatRoughness: 0.16,
+      envMapIntensity: 0.72,
+      side: THREE.DoubleSide
+    });
+    this.skinMat = new THREE.MeshPhysicalMaterial({
+      map: this.skinTex,
+      roughness: 0.36,
+      clearcoat: 0.48,
+      clearcoatRoughness: 0.22
+    });
+    this.eyeMat = new THREE.MeshPhysicalMaterial({
+      color: 0x110e0c,
+      roughness: 0.08,
+      clearcoat: 1.0
+    });
+
+    this.pos = new THREE.Vector3(x, sampleGroundY(x, z), z);
+    this.yaw = rotationY || 0;
+    this.targetX = x;
+    this.targetZ = z;
+    this.waitTimer = 1.0 + Math.random() * 2.0;
+    this.stuckTimer = 0;
+    this.phaseOffset = Math.random() * Math.PI * 2;
+    this.speedFactor = 0;
+    this.retractBlend = 0; // 0 = extended, 1 = cozy shell recoil on hover
+    this.retractHoldTimer = 0;
+
+    this._buildBody();
+    this._syncGroundPose();
+  }
+
+  _buildBody() {
+    this.bodyGroup = new THREE.Group();
+    this.bodyGroup.rotation.order = 'YXZ';
+    this.worldGroup.add(this.bodyGroup);
+
+    // Sculpted plump elongated muscular gliding foot touching Y = 0 cleanly
+    const footGeo = new THREE.SphereGeometry(1, 24, 16);
+    const fp = footGeo.attributes.position;
+    for (let i = 0; i < fp.count; i++) {
+      const vx = fp.getX(i);
+      const vy = fp.getY(i);
+      const vz = fp.getZ(i);
+      // Taper tail behind (-Z), gently flare sole skirt flat on bottom
+      const tailTaper = vz < 0 ? 1 - Math.abs(vz) * 0.42 : 1 - vz * 0.18;
+      const sx = vx * 0.102 * tailTaper;
+      const sy =
+        vy > 0
+          ? vy * 0.08 * (1 + Math.max(0, 0.25 - Math.abs(vz + 0.12)) * 0.4)
+          : Math.max(-0.002, vy * 0.012);
+      const sz = vz * 0.305;
+      fp.setXYZ(i, sx, sy, sz);
+    }
+    footGeo.computeVertexNormals();
+    this.geometriesToDispose.push(footGeo);
+
+    this.footMesh = new THREE.Mesh(footGeo, this.skinMat);
+    this.footMesh.position.set(0, 0.002, -0.02);
+    this.footMesh.castShadow = true;
+    this.footMesh.receiveShadow = true;
+    this.bodyGroup.add(this.footMesh);
+
+    // Plump globular dextral coiled shell seated flush over the muscular foot
+    const { geo: shellGeo, apertureCenter } = createSnailShellGeometry();
+    this.geometriesToDispose.push(shellGeo);
+    this.shellGroup = new THREE.Group();
+    this.shellGroup.position.set(0.014, 0.168, -0.068);
+    this.shellGroup.rotation.set(-0.24, -0.22, -0.2);
+    this.shellGroup.scale.setScalar(1.22);
+    const shellMesh = new THREE.Mesh(shellGeo, this.shellMat);
+    shellMesh.castShadow = true;
+    shellMesh.receiveShadow = true;
+    this.shellGroup.add(shellMesh);
+
+    // Dark shadowed inner collar plug fills the aperture throat seamlessly
+    const plugGeo = new THREE.SphereGeometry(0.088, 14, 10);
+    this.geometriesToDispose.push(plugGeo);
+    const plugMesh = new THREE.Mesh(
+      plugGeo,
+      new THREE.MeshStandardMaterial({ color: 0x4d4330, roughness: 0.65 })
+    );
+    plugMesh.position.set(apertureCenter.x, apertureCenter.y, apertureCenter.z - 0.035);
+    plugMesh.scale.set(0.95, 0.92, 1.05);
+    this.shellGroup.add(plugMesh);
+
+    this.bodyGroup.add(this.shellGroup);
+
+    // Head cluster + 2 upper eyestalk tentacles + 2 lower oral feelers
+    this.headPivot = new THREE.Group();
+    this.headPivot.position.set(0, 0.056, 0.215);
+    this.bodyGroup.add(this.headPivot);
+
+    this.upperTentacles = [];
+    this.lowerFeelers = [];
+    for (const side of [-1, 1]) {
+      // Upper eyestalk (ommatophore)
+      const stalkPivot = new THREE.Group();
+      stalkPivot.position.set(side * 0.03, 0.016, 0.036);
+      const stalkGeo = new THREE.CylinderGeometry(0.006, 0.0105, 0.128, 8);
+      stalkGeo.translate(0, 0.064, 0);
+      this.geometriesToDispose.push(stalkGeo);
+      const stalkMesh = new THREE.Mesh(stalkGeo, this.skinMat);
+      stalkMesh.rotation.x = 0.68;
+      stalkMesh.rotation.z = -side * 0.36;
+      stalkMesh.castShadow = true;
+
+      const tipEye = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), this.eyeMat);
+      tipEye.position.set(0, 0.128, 0);
+      stalkMesh.add(tipEye);
+
+      stalkPivot.add(stalkMesh);
+      this.headPivot.add(stalkPivot);
+      this.upperTentacles.push({ side, stalkPivot, stalkMesh });
+
+      // Lower short sensory feeler
+      const feelerPivot = new THREE.Group();
+      feelerPivot.position.set(side * 0.025, -0.014, 0.05);
+      const feelerGeo = new THREE.CylinderGeometry(0.004, 0.007, 0.055, 6);
+      feelerGeo.translate(0, 0.027, 0);
+      this.geometriesToDispose.push(feelerGeo);
+      const feelerMesh = new THREE.Mesh(feelerGeo, this.skinMat);
+      feelerMesh.rotation.x = 1.24;
+      feelerMesh.rotation.z = -side * 0.42;
+      feelerPivot.add(feelerMesh);
+      this.headPivot.add(feelerPivot);
+      this.lowerFeelers.push({ side, feelerPivot });
+    }
+  }
+
+  _syncGroundPose() {
+    const gy = this.sampleGroundY(this.pos.x, this.pos.z);
+    this.bodyGroup.position.set(this.pos.x, gy, this.pos.z);
+    this.bodyGroup.rotation.set(0, this.yaw, 0);
+    this.bodyGroup.updateMatrixWorld(true);
+  }
+
+  getHeadWorldPos() {
+    return this.pos.clone();
+  }
+
+  getBodyCenterWorldPos() {
+    return this.pos.clone();
+  }
+
+  isCurled() {
+    return this.retractBlend > 0.6;
+  }
+
+  update(dt, elapsed, isPaused, otherRigs = [], isHovered = false) {
+    if (isHovered) {
+      this.retractHoldTimer = 0.45;
+    } else {
+      this.retractHoldTimer = Math.max(0, this.retractHoldTimer - dt);
+    }
+    const wantRetract = isHovered || this.retractHoldTimer > 0;
+
+    let moving = false;
+    if (!isPaused && !wantRetract && this.retractBlend < 0.25) {
+      moving = advanceWanderSteering(this, dt, otherRigs, {
+        yawRate: 1.8,
+        minAlign: 0.15,
+        walkSpeed: 0.085,
+        defaultTargetFn: () => ({
+          x: -1.35 + Math.random() * 2.5,
+          z: -0.25 + Math.random() * 1.3
+        })
+      });
+    }
+
+    const targetFactor = moving ? 1 : 0;
+    this.speedFactor += (targetFactor - this.speedFactor) * Math.min(1, dt * 5);
+
+    const retractTarget = wantRetract ? 1 : 0;
+    const retractRate = wantRetract ? 3.4 : 1.7;
+    this.retractBlend += (retractTarget - this.retractBlend) * Math.min(1, dt * retractRate);
+    const rb = this.retractBlend;
+    const r = rb * rb * (3 - 2 * rb);
+    const t1 = THREE.MathUtils.clamp(r / 0.52, 0, 1);
+    const t2 = THREE.MathUtils.clamp((r - 0.16) / 0.84, 0, 1);
+
+    const gy = this.sampleGroundY(this.pos.x, this.pos.z);
+    const fwdX = Math.sin(this.yaw) * 0.16;
+    const fwdZ = Math.cos(this.yaw) * 0.16;
+    const slopePitch = THREE.MathUtils.clamp(
+      Math.atan2(
+        this.sampleGroundY(this.pos.x - fwdX, this.pos.z - fwdZ) -
+          this.sampleGroundY(this.pos.x + fwdX, this.pos.z + fwdZ),
+        0.32
+      ),
+      -0.36,
+      0.36
+    );
+
+    const pedalWave = moving ? Math.sin(elapsed * 4.8 + this.phaseOffset) * 0.032 * this.speedFactor : 0;
+    this.footMesh.position.set(
+      0,
+      THREE.MathUtils.lerp(0.002, 0.028, t2),
+      THREE.MathUtils.lerp(-0.02, -0.075, t2)
+    );
+    this.footMesh.scale.set(
+      THREE.MathUtils.lerp(1 - pedalWave * 0.4, 0.48, t2),
+      THREE.MathUtils.lerp(1 + pedalWave * 0.35, 0.65, t2),
+      THREE.MathUtils.lerp(1 + pedalWave, 0.22, t2)
+    );
+
+    this.shellGroup.position.y = THREE.MathUtils.lerp(0.168, 0.142, t2);
+    this.shellGroup.rotation.x =
+      THREE.MathUtils.lerp(-0.24, -0.06, t2) +
+      (moving ? Math.sin(elapsed * 4.8 + this.phaseOffset) * 0.025 * (1 - r) : 0);
+    this.shellGroup.rotation.z = THREE.MathUtils.lerp(-0.2, -0.14, t2);
+
+    const headPull = THREE.MathUtils.clamp(r / 0.72, 0, 1);
+    this.headPivot.position.set(
+      0,
+      THREE.MathUtils.lerp(0.056, 0.044, headPull),
+      THREE.MathUtils.lerp(0.215, -0.025, headPull)
+    );
+    this.headPivot.visible = r < 0.72;
+
+    this.bodyGroup.position.set(this.pos.x, gy, this.pos.z);
+    this.bodyGroup.rotation.x += (slopePitch - this.bodyGroup.rotation.x) * Math.min(1, dt * 6);
+    this.bodyGroup.rotation.y = this.yaw;
+    this.bodyGroup.updateMatrixWorld(true);
+
+    const ext = 1 - t1;
+    this.upperTentacles.forEach((t, idx) => {
+      const sway = Math.sin(elapsed * 1.9 + idx * 1.4 + this.phaseOffset) * 0.08 * ext;
+      t.stalkPivot.scale.setScalar(0.03 + ext * 0.97);
+      t.stalkMesh.rotation.x = THREE.MathUtils.lerp(1.38, 0.68, ext) + sway;
+      t.stalkMesh.rotation.z = -t.side * (0.36 + sway * 0.5);
+    });
+    this.lowerFeelers.forEach((f, idx) => {
+      f.feelerPivot.scale.setScalar(0.03 + ext * 0.97);
+      f.feelerPivot.rotation.y =
+        f.side * 0.1 + Math.sin(elapsed * 3.1 + idx * 1.9 + this.phaseOffset) * 0.14 * ext;
+    });
+  }
+
+  dispose(scene) {
+    scene.remove(this.worldGroup);
+    this.shellTex.dispose();
+    this.skinTex.dispose();
+    this.geometriesToDispose.forEach((g) => g.dispose());
+  }
+}
+
+/* ============================================================================
+ * 4. BOLD JUMPING SPIDER (Phidippus audax)
+ *    - Velvety black boxy cephalothorax + 8 glossy eyes (2 giant front AME)
+ *    - Iridescent metallic emerald-green chelicerae + fuzzy pale-tipped pedipalps
+ *    - Banded black-and-ash 8 jointed IK legs (4 pairs), alternating tetrapod gait
+ *    - White-spotted black abdomen + alert head swivels & periodic walkable hops
+ * ============================================================================ */
+
+function createPhidippusAbdomenTexture() {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  // Rich velvety jet-black abdomen
+  const g = ctx.createRadialGradient(size * 0.5, size * 0.4, 24, size * 0.5, size * 0.5, size * 0.55);
+  g.addColorStop(0.0, '#2a282c');
+  g.addColorStop(0.65, '#19171a');
+  g.addColorStop(1.0, '#100e11');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+
+  const cx = size * 0.5;
+  // Crisp white/ivory front basal crescent band (near v=0 / anterior)
+  ctx.strokeStyle = 'rgba(246, 244, 236, 0.92)';
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(cx, 88, 62, Math.PI * 1.16, Math.PI * 1.84);
+  ctx.stroke();
+
+  // Iconic large central white triangular spot of Phidippus audax
+  ctx.fillStyle = '#faf8f0';
+  ctx.beginPath();
+  ctx.moveTo(cx, 92);
+  ctx.lineTo(cx - 26, 136);
+  ctx.lineTo(cx + 26, 136);
+  ctx.closePath();
+  ctx.fill();
+
+  // Two crisp white rear lateral dots
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(cx + side * 34, 168, 11, 14, side * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export class PhidippusRig {
+  constructor({ x, z, rotationY, sampleGroundY, walkZone, instanceId }) {
+    this.sampleGroundY = sampleGroundY;
+    this.walkZone = walkZone || null;
+    this.instanceId = instanceId;
+    this.worldGroup = new THREE.Group();
+    this.root = this.worldGroup;
+
+    this.abdomenTex = createPhidippusAbdomenTexture();
+    this.geometriesToDispose = [];
+
+    this.bodyMat = new THREE.MeshStandardMaterial({
+      color: 0x1c1a1e,
+      roughness: 0.72
+    });
+    this.abdomenMat = new THREE.MeshStandardMaterial({
+      map: this.abdomenTex,
+      roughness: 0.74
+    });
+    this.cheliceraMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1bd47a,
+      emissive: 0x062e1a,
+      emissiveIntensity: 0.35,
+      metalness: 0.78,
+      roughness: 0.16,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08
+    });
+    this.eyeMat = new THREE.MeshPhysicalMaterial({
+      color: 0x070606,
+      roughness: 0.04,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04
+    });
+    this.legDarkMat = new THREE.MeshStandardMaterial({
+      color: 0x1f1d22,
+      roughness: 0.56
+    });
+    this.bandMat = new THREE.MeshStandardMaterial({
+      color: 0xa29d98,
+      roughness: 0.58
+    });
+    this.footMat = new THREE.MeshStandardMaterial({
+      color: 0x151417,
+      roughness: 0.5
+    });
+
+    this.pos = new THREE.Vector3(x, sampleGroundY(x, z), z);
+    this.yaw = rotationY || 0;
+    this.targetX = x;
+    this.targetZ = z;
+    this.waitTimer = 1.2 + Math.random() * 1.8;
+    this.stuckTimer = 0;
+    this.phaseOffset = Math.random() * Math.PI * 2;
+    this.speedFactor = 0;
+
+    this.activeTetrapod = 0;
+    this.gaitCooldown = 0;
+    this.legs = [];
+
+    this.hopState = null; // { startPos, endPos, elapsed, duration, arcHeight }
+    this.hopCooldown = 5.0 + Math.random() * 4.5;
+    this.alertBlend = 0;
+
+    this._buildBody();
+    this._snapToGround();
+  }
+
+  _buildBody() {
+    this.bodyGroup = new THREE.Group();
+    this.bodyGroup.rotation.order = 'YXZ';
+    this.worldGroup.add(this.bodyGroup);
+
+    // Prosoma (wide boxy jumping-spider cephalothorax facing +Z)
+    this.prosomaGroup = new THREE.Group();
+    this.prosomaGroup.position.set(0, 0.105, 0.055);
+    this.bodyGroup.add(this.prosomaGroup);
+
+    const prosomaGeo = new THREE.SphereGeometry(1, 20, 14);
+    this.geometriesToDispose.push(prosomaGeo);
+    const prosomaMesh = new THREE.Mesh(prosomaGeo, this.bodyMat);
+    prosomaMesh.scale.set(0.118, 0.088, 0.125);
+    prosomaMesh.castShadow = true;
+    prosomaMesh.receiveShadow = true;
+    this.prosomaGroup.add(prosomaMesh);
+
+    // 8 authentic Salticidae eyes (2 large front AME, 2 flanking ALE, 4 upper-side PME/PLE)
+    const eyeSpecs = [
+      { x: 0.036, y: 0.022, z: 0.115, r: 0.032 }, // Huge principal AME telephoto eyes
+      { x: 0.076, y: 0.024, z: 0.098, r: 0.018 }, // ALE
+      { x: 0.068, y: 0.044, z: 0.048, r: 0.01 }, // PME
+      { x: 0.084, y: 0.046, z: -0.008, r: 0.015 } // PLE
+    ];
+    eyeSpecs.forEach((es) => {
+      for (const side of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(es.r, 12, 12), this.eyeMat);
+        eye.position.set(side * es.x, es.y, es.z);
+        this.prosomaGroup.add(eye);
+      }
+    });
+
+    // Iridescent emerald-green chelicerae + fuzzy pale-tipped pedipalps
+    this.pedipalps = [];
+    for (const side of [-1, 1]) {
+      const chel = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), this.cheliceraMat);
+      chel.scale.set(0.024, 0.038, 0.024);
+      chel.position.set(side * 0.026, -0.022, 0.112);
+      chel.castShadow = true;
+      this.prosomaGroup.add(chel);
+
+      const palpPivot = new THREE.Group();
+      palpPivot.position.set(side * 0.056, -0.018, 0.105);
+      const palpMesh = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.012, 0.034, 4, 8),
+        this.bandMat
+      );
+      palpMesh.rotation.x = 0.65;
+      palpMesh.rotation.z = side * 0.35;
+      palpMesh.position.set(0, -0.015, 0.016);
+      palpPivot.add(palpMesh);
+      this.prosomaGroup.add(palpPivot);
+      this.pedipalps.push({ side, pivot: palpPivot });
+    }
+
+    // Plump white-spotted abdomen behind cephalothorax
+    this.abdomenGroup = new THREE.Group();
+    this.abdomenGroup.position.set(0, 0.115, -0.165);
+    this.bodyGroup.add(this.abdomenGroup);
+
+    const abdGeo = new THREE.SphereGeometry(1, 22, 16);
+    const abdPos = abdGeo.attributes.position;
+    const abdUv = abdGeo.attributes.uv;
+    for (let i = 0; i < abdPos.count; i++) {
+      const vx = abdPos.getX(i);
+      const vy = abdPos.getY(i);
+      const vz = abdPos.getZ(i);
+      if (vy >= 0) {
+        abdUv.setXY(i, 0.5 + vx * 0.46, 0.5 + vz * 0.46);
+      } else {
+        abdUv.setXY(i, 0.04, 0.04);
+      }
+    }
+    abdUv.needsUpdate = true;
+    this.geometriesToDispose.push(abdGeo);
+    const abdMesh = new THREE.Mesh(abdGeo, this.abdomenMat);
+    abdMesh.scale.set(0.145, 0.115, 0.165);
+    abdMesh.castShadow = true;
+    abdMesh.receiveShadow = true;
+    this.abdomenGroup.add(abdMesh);
+
+    // EXACTLY 8 jointed IK legs (Pairs I..IV x Left/Right) with pale ash bands
+    const pairSpecs = [
+      { zHip: 0.115, zRest: 0.24, xHip: 0.088, xRest: 0.245, poleZ: 0.62, lenMul: 1.15, thick: 0.011 },
+      { zHip: 0.068, zRest: 0.115, xHip: 0.105, xRest: 0.285, poleZ: 0.22, lenMul: 1.0, thick: 0.0095 },
+      { zHip: 0.02, zRest: -0.025, xHip: 0.102, xRest: 0.275, poleZ: -0.2, lenMul: 0.98, thick: 0.009 },
+      { zHip: -0.028, zRest: -0.17, xHip: 0.088, xRest: 0.255, poleZ: -0.62, lenMul: 1.08, thick: 0.0095 }
+    ];
+
+    pairSpecs.forEach((ps) => {
+      for (const side of [-1, 1]) {
+        const leg = new IKLeg({
+          hipLocal: new THREE.Vector3(side * ps.xHip, 0.088, ps.zHip),
+          restFootLocal: new THREE.Vector3(side * ps.xRest, -0.02, ps.zRest),
+          poleLocal: new THREE.Vector3(side * 0.86, 0.92, ps.poleZ),
+          femurLen: 0.125 * ps.lenMul,
+          tibiaLen: 0.145 * ps.lenMul,
+          stepHeight: 0.052,
+          stepDuration: 0.115,
+          legMat: this.legDarkMat,
+          jointMat: this.bandMat,
+          footMat: this.footMat,
+          thickness: ps.thick
+        });
+        this.worldGroup.add(leg.group);
+        this.legs.push(leg);
+      }
+    });
+  }
+
+  _snapToGround() {
+    const gy = this.sampleGroundY(this.pos.x, this.pos.z);
+    this.bodyGroup.position.set(this.pos.x, gy, this.pos.z);
+    this.bodyGroup.rotation.set(0, this.yaw, 0);
+    this.bodyGroup.updateMatrixWorld(true);
+    this.legs.forEach((leg) => leg.snapToRest(this.bodyGroup, this.sampleGroundY));
+  }
+
+  getHeadWorldPos() {
+    return this.pos.clone();
+  }
+
+  getBodyCenterWorldPos() {
+    return this.pos.clone();
+  }
+
+  isCurled() {
+    return false;
+  }
+
+  _tryStartHop(hopDist = 0.34, allowInPlace = false, inPlaceOnly = false) {
+    if (!inPlaceOnly && this.walkZone) {
+      const fx = Math.sin(this.yaw);
+      const fz = Math.cos(this.yaw);
+      const midX = this.pos.x + fx * hopDist * 0.5;
+      const midZ = this.pos.z + fz * hopDist * 0.5;
+      const endX = this.pos.x + fx * hopDist;
+      const endZ = this.pos.z + fz * hopDist;
+      if (this.walkZone.isWalkable(midX, midZ) && this.walkZone.isWalkable(endX, endZ)) {
+        this.hopState = {
+          startPos: this.pos.clone(),
+          endPos: new THREE.Vector3(endX, this.sampleGroundY(endX, endZ), endZ),
+          elapsed: 0,
+          duration: 0.32,
+          arcHeight: 0.16
+        };
+        return true;
+      }
+    }
+    if (allowInPlace) {
+      this.hopState = {
+        startPos: this.pos.clone(),
+        endPos: this.pos.clone(),
+        elapsed: 0,
+        duration: 0.3,
+        arcHeight: 0.15
+      };
+      return true;
+    }
+    return false;
+  }
+
+  update(dt, elapsed, isPaused, otherRigs = [], isHovered = false) {
+    const paused = isPaused || isHovered;
+    let moving = false;
+
+    const alertTarget = isHovered ? 1 : 0;
+    const alertRate = isHovered ? 6.5 : 4.0;
+    this.alertBlend += (alertTarget - this.alertBlend) * Math.min(1, dt * alertRate);
+    const ab = this.alertBlend;
+    const a = ab * ab * (3 - 2 * ab);
+
+    if (this.hopState) {
+      this.hopState.elapsed += dt;
+      const u = Math.min(1, this.hopState.elapsed / this.hopState.duration);
+      this.pos.lerpVectors(this.hopState.startPos, this.hopState.endPos, u);
+      const arcY = Math.sin(u * Math.PI) * (this.hopState.arcHeight || 0.16);
+      const groundY = this.sampleGroundY(this.pos.x, this.pos.z);
+
+      this.bodyGroup.position.set(this.pos.x, groundY + arcY, this.pos.z);
+      this.bodyGroup.rotation.x = THREE.MathUtils.lerp(-0.24, 0.18, u);
+      this.bodyGroup.rotation.y = this.yaw;
+      this.bodyGroup.updateMatrixWorld(true);
+
+      this.legs.forEach((leg) => {
+        const tuck = leg.restFootLocal
+          .clone()
+          .multiplyScalar(0.68)
+          .add(new THREE.Vector3(0, 0.03, 0))
+          .applyMatrix4(this.bodyGroup.matrixWorld);
+        leg.plantedPos.copy(tuck);
+        leg.currentFootPos.copy(tuck);
+        leg.stepping = false;
+        leg.solveAndApply(this.bodyGroup);
+      });
+
+      if (u >= 1) {
+        this.hopState = null;
+        this.hopCooldown = 5.5 + Math.random() * 5.0;
+        this._snapToGround();
+      }
+      return;
+    }
+
+    if (!paused) {
+      this.hopCooldown -= dt;
+      moving = advanceWanderSteering(this, dt, otherRigs, {
+        yawRate: 5.5,
+        minAlign: 0,
+        walkSpeed: 0.25,
+        defaultTargetFn: () => ({
+          x: -1.35 + Math.random() * 2.5,
+          z: -0.2 + Math.random() * 1.2
+        })
+      });
+      if (moving && this.hopCooldown <= 0 && Math.hypot(this.targetX - this.pos.x, this.targetZ - this.pos.z) > 0.48) {
+        if (this._tryStartHop()) return;
+        this.hopCooldown = 2.0;
+      }
+    }
+
+    const targetFactor = moving ? 1 : 0;
+    this.speedFactor += (targetFactor - this.speedFactor) * Math.min(1, dt * 8);
+
+    const gy = this.sampleGroundY(this.pos.x, this.pos.z);
+    const fwdX = Math.sin(this.yaw) * 0.14;
+    const fwdZ = Math.cos(this.yaw) * 0.14;
+    const slopePitch = THREE.MathUtils.clamp(
+      Math.atan2(
+        this.sampleGroundY(this.pos.x - fwdX, this.pos.z - fwdZ) -
+          this.sampleGroundY(this.pos.x + fwdX, this.pos.z + fwdZ),
+        0.28
+      ),
+      -0.36,
+      0.36
+    );
+
+    this.bodyGroup.position.set(this.pos.x, gy, this.pos.z);
+    this.bodyGroup.rotation.x += (slopePitch - this.bodyGroup.rotation.x) * Math.min(1, dt * 10);
+    this.bodyGroup.rotation.y = this.yaw;
+    this.bodyGroup.updateMatrixWorld(true);
+
+    // Alert Salticidae head scan / curious upward peek & pedipalp wave
+    const peekAngle = moving
+      ? Math.sin(elapsed * 7 + this.phaseOffset) * 0.04
+      : Math.sin(elapsed * 1.8 + this.phaseOffset) * 0.22;
+    this.prosomaGroup.rotation.x = THREE.MathUtils.lerp(0, -0.22, a);
+    this.prosomaGroup.rotation.y = peekAngle * (1 - a * 0.45);
+    const palpFreq = 6.5 + 6.0 * a;
+    const palpAmp = 0.15 + 0.14 * a;
+    this.pedipalps.forEach((p, idx) => {
+      p.pivot.rotation.x = Math.sin(elapsed * palpFreq + idx * 1.6 + this.phaseOffset) * palpAmp;
+    });
+
+    const tetrapods = [
+      [0, 3, 4, 7],
+      [1, 2, 5, 6]
+    ];
+    const velLead = moving
+      ? new THREE.Vector3(Math.sin(this.yaw) * 0.068, 0, Math.cos(this.yaw) * 0.068)
+      : null;
+
+    this.gaitCooldown -= dt;
+    const activeGroup = tetrapods[this.activeTetrapod];
+    const activeStepping = activeGroup.some((idx) => this.legs[idx].stepping);
+
+    if (!activeStepping && this.gaitCooldown <= 0) {
+      const nextGroup = 1 - this.activeTetrapod;
+      const cand = tetrapods[nextGroup];
+      let maxStretch = 0;
+      const ideals = new Map();
+
+      cand.forEach((idx) => {
+        const leg = this.legs[idx];
+        const ideal = leg.computeIdealWorldFoot(this.bodyGroup, this.sampleGroundY, velLead);
+        ideals.set(idx, ideal);
+        const d = leg.plantedPos.distanceTo(ideal);
+        if (d > maxStretch) maxStretch = d;
+      });
+
+      if (maxStretch > 0.028) {
+        this.activeTetrapod = nextGroup;
+        this.gaitCooldown = 0.035;
+        cand.forEach((idx) => this.legs[idx].startStep(ideals.get(idx)));
+      }
+    }
+
+    this.legs.forEach((leg) => leg.advance(dt, this.bodyGroup));
+
+    if (a > 0.005) {
+      [0, 1].forEach((idx) => {
+        const leg = this.legs[idx];
+        const side = idx === 0 ? -1 : 1;
+        const raisedWorld = new THREE.Vector3(
+          side * 0.21,
+          0.24 + Math.sin(elapsed * 9.5 + idx * 1.3) * 0.035,
+          0.27
+        ).applyMatrix4(this.bodyGroup.matrixWorld);
+        leg.currentFootPos.lerpVectors(leg.plantedPos, raisedWorld, a);
+        leg.solveAndApply(this.bodyGroup);
+      });
+    }
+  }
+
+  dispose(scene) {
+    scene.remove(this.worldGroup);
+    this.abdomenTex.dispose();
+    this.geometriesToDispose.forEach((g) => g.dispose());
+  }
+}
+
+/* ============================================================================
+ * 5. ORCHID MANTIS (Hymenopus coronatus)
+ *    - EXACTLY 6 thoracic legs: 2 folded raptorial forelegs + 4 petal-lobed walking IK legs
+ *    - Pearlescent blush-pink & cream teardrop abdomen + upright prothorax
+ *    - Triangular crowned head with bulbous compound eyes + fine antennae
+ *    - Characteristic rhythmic flower-mimic leaf-sway oscillation
+ * ============================================================================ */
+
+function createOrchidMantisTexture() {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  const grad = ctx.createLinearGradient(0, 0, size, 0);
+  grad.addColorStop(0.0, '#f3aac7');
+  grad.addColorStop(0.18, '#fad3e2');
+  grad.addColorStop(0.5, '#fff7f3');
+  grad.addColorStop(0.82, '#fad3e2');
+  grad.addColorStop(1.0, '#f3aac7');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle dorsal pink tergite margin bands across abdomen
+  ctx.strokeStyle = 'rgba(218, 128, 162, 0.45)';
+  ctx.lineWidth = 4;
+  for (let row = 44; row <= 212; row += 34) {
+    ctx.beginPath();
+    ctx.moveTo(28, row);
+    ctx.quadraticCurveTo(size * 0.5, row + 12, size - 28, row);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createPetalLobeGeometry() {
+  // Flattened orchid-petal femoral lobe aligned from y=-0.42..+0.42 along femur Y axis
+  const shape = new THREE.Shape();
+  shape.moveTo(0, -0.42);
+  shape.quadraticCurveTo(0.068, -0.1, 0.056, 0.25);
+  shape.quadraticCurveTo(0.02, 0.43, 0, 0.44);
+  shape.quadraticCurveTo(-0.016, 0.34, -0.01, -0.42);
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.008,
+    bevelEnabled: true,
+    bevelSize: 0.003,
+    bevelThickness: 0.003,
+    bevelSegments: 2
+  });
+  geo.center();
+  return geo;
+}
+
+export class HymenopusRig {
+  constructor({ x, z, rotationY, sampleGroundY, walkZone, instanceId }) {
+    this.sampleGroundY = sampleGroundY;
+    this.walkZone = walkZone || null;
+    this.instanceId = instanceId;
+    this.worldGroup = new THREE.Group();
+    this.root = this.worldGroup;
+
+    this.abdomenTex = createOrchidMantisTexture();
+    this.geometriesToDispose = [];
+
+    this.creamMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfff6ef,
+      roughness: 0.34,
+      clearcoat: 0.42,
+      clearcoatRoughness: 0.24
+    });
+    this.petalMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf7bfd4,
+      roughness: 0.32,
+      clearcoat: 0.38,
+      clearcoatRoughness: 0.26,
+      side: THREE.DoubleSide
+    });
+    this.abdomenMat = new THREE.MeshPhysicalMaterial({
+      map: this.abdomenTex,
+      roughness: 0.34,
+      clearcoat: 0.4,
+      clearcoatRoughness: 0.24
+    });
+    this.eyeMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf0b5cb,
+      roughness: 0.14,
+      clearcoat: 0.9
+    });
+    this.legMat = new THREE.MeshStandardMaterial({
+      color: 0xfbe9ee,
+      roughness: 0.38
+    });
+    this.jointMat = new THREE.MeshStandardMaterial({
+      color: 0xe6a8be,
+      roughness: 0.4
+    });
+    this.footMat = new THREE.MeshStandardMaterial({
+      color: 0xcf8ca4,
+      roughness: 0.45
+    });
+
+    this.pos = new THREE.Vector3(x, sampleGroundY(x, z), z);
+    this.yaw = rotationY || 0;
+    this.targetX = x;
+    this.targetZ = z;
+    this.waitTimer = 1.4 + Math.random() * 2.2;
+    this.stuckTimer = 0;
+    this.phaseOffset = Math.random() * Math.PI * 2;
+    this.speedFactor = 0;
+
+    this.activeDiag = 0;
+    this.gaitCooldown = 0;
+    this.legs = []; // 4 walking IK legs (plus 2 raptorial forelegs = 6 thoracic legs)
+    this.displayBlend = 0;
+
+    this._buildBody();
+    this._snapToGround();
+  }
+
+  _buildBody() {
+    this.bodyGroup = new THREE.Group();
+    this.bodyGroup.rotation.order = 'YXZ';
+    this.worldGroup.add(this.bodyGroup);
+
+    // Broad pearlescent orchid-pink & cream teardrop abdomen tilted smoothly upward-back
+    this.abdomenPivot = new THREE.Group();
+    this.abdomenPivot.position.set(0, 0.145, -0.025);
+    this.abdomenPivot.rotation.x = -0.34;
+    this.bodyGroup.add(this.abdomenPivot);
+
+    const abdGeo = new THREE.SphereGeometry(1, 20, 14);
+    this.geometriesToDispose.push(abdGeo);
+    const abdMesh = new THREE.Mesh(abdGeo, this.abdomenMat);
+    abdMesh.scale.set(0.145, 0.082, 0.195);
+    abdMesh.position.set(0, 0.02, -0.145);
+    abdMesh.castShadow = true;
+    abdMesh.receiveShadow = true;
+    this.abdomenPivot.add(abdMesh);
+
+    // Upright graceful prothorax rising forward-up toward the triangular crowned head
+    this.thoraxPivot = new THREE.Group();
+    this.thoraxPivot.position.set(0, 0.145, 0.015);
+    this.thoraxPivot.rotation.x = 0.66;
+    this.bodyGroup.add(this.thoraxPivot);
+
+    const prothorax = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.032, 0.21, 6, 10),
+      this.creamMat
+    );
+    prothorax.position.set(0, 0.12, 0);
+    prothorax.castShadow = true;
+    this.thoraxPivot.add(prothorax);
+
+    // Triangular mantis head with bulbous orchid-pink eyes, conical horn & fine antennae
+    this.headPivot = new THREE.Group();
+    this.headPivot.position.set(0, 0.255, 0.01);
+    this.headPivot.rotation.x = -0.6;
+    this.thoraxPivot.add(this.headPivot);
+
+    const headCore = new THREE.Mesh(new THREE.ConeGeometry(0.056, 0.088, 3), this.creamMat);
+    headCore.rotation.z = Math.PI;
+    headCore.rotation.y = Math.PI;
+    headCore.scale.set(1.25, 0.92, 0.72);
+    headCore.castShadow = true;
+    this.headPivot.add(headCore);
+
+    // Conical vertex crown between compound eyes
+    const crown = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.042, 6), this.petalMat);
+    crown.position.set(0, 0.048, 0.005);
+    this.headPivot.add(crown);
+
+    this.antennae = [];
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), this.eyeMat);
+      eye.scale.set(1.05, 1.25, 0.95);
+      eye.position.set(side * 0.055, 0.022, 0.014);
+      this.headPivot.add(eye);
+
+      const ant = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0022, 0.004, 0.135, 6),
+        this.jointMat
+      );
+      ant.rotation.x = 0.75;
+      ant.rotation.z = -side * 0.38;
+      ant.position.set(side * 0.035, 0.072, 0.042);
+      this.headPivot.add(ant);
+      this.antennae.push({ side, ant });
+    }
+
+    // 1 pair of folded raptorial forelegs (2 thoracic legs held prayer-style)
+    this.forelegs = [];
+    for (const side of [-1, 1]) {
+      const armPivot = new THREE.Group();
+      armPivot.position.set(side * 0.032, 0.205, 0.018);
+
+      const coxa = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.11, 4, 8), this.creamMat);
+      coxa.rotation.x = 2.35;
+      coxa.rotation.z = -side * 0.18;
+      coxa.position.set(side * 0.015, -0.055, 0.048);
+      armPivot.add(coxa);
+
+      const femur = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.115, 4, 8), this.petalMat);
+      femur.rotation.x = 0.65;
+      femur.position.set(side * 0.022, -0.068, 0.125);
+      femur.castShadow = true;
+      armPivot.add(femur);
+
+      const tibia = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.095, 4, 6), this.creamMat);
+      tibia.rotation.x = 2.45;
+      tibia.position.set(side * 0.02, -0.075, 0.135);
+      armPivot.add(tibia);
+
+      this.thoraxPivot.add(armPivot);
+      this.forelegs.push({ side, armPivot });
+    }
+
+    // 2 pairs of walking IK legs (4 thoracic legs) adorned with orchid-petal femoral lobes
+    const petalGeo = createPetalLobeGeometry();
+    this.geometriesToDispose.push(petalGeo);
+
+    const walkingPairs = [
+      { zHip: 0.015, zRest: 0.145, xHip: 0.068, xRest: 0.245, poleZ: 0.35 },
+      { zHip: -0.055, zRest: -0.21, xHip: 0.068, xRest: 0.255, poleZ: -0.45 }
+    ];
+
+    walkingPairs.forEach((wp) => {
+      for (const side of [-1, 1]) {
+        const leg = new IKLeg({
+          hipLocal: new THREE.Vector3(side * wp.xHip, 0.14, wp.zHip),
+          restFootLocal: new THREE.Vector3(side * wp.xRest, -0.025, wp.zRest),
+          poleLocal: new THREE.Vector3(side * 0.9, 0.92, wp.poleZ),
+          femurLen: 0.155,
+          tibiaLen: 0.175,
+          stepHeight: 0.05,
+          stepDuration: 0.18,
+          legMat: this.legMat,
+          jointMat: this.jointMat,
+          footMat: this.footMat,
+          thickness: 0.0085
+        });
+
+        // Broad petal lobe anchored along the femur segment
+        const petalLobe = new THREE.Mesh(petalGeo, this.petalMat);
+        petalLobe.scale.set(side * 1.1, 1.0, 1.0);
+        petalLobe.rotation.y = side * 0.35;
+        petalLobe.castShadow = true;
+        leg.femurMesh.add(petalLobe);
+
+        this.worldGroup.add(leg.group);
+        this.legs.push(leg);
+      }
+    });
+  }
+
+  _snapToGround() {
+    const gy = this.sampleGroundY(this.pos.x, this.pos.z);
+    this.bodyGroup.position.set(this.pos.x, gy, this.pos.z);
+    this.bodyGroup.rotation.set(0, this.yaw, 0);
+    this.bodyGroup.updateMatrixWorld(true);
+    this.legs.forEach((leg) => leg.snapToRest(this.bodyGroup, this.sampleGroundY));
+  }
+
+  getHeadWorldPos() {
+    return this.pos.clone();
+  }
+
+  getBodyCenterWorldPos() {
+    return this.pos.clone();
+  }
+
+  isCurled() {
+    return false;
+  }
+
+  update(dt, elapsed, isPaused, otherRigs = [], isHovered = false) {
+    const paused = isPaused || isHovered;
+    let moving = false;
+
+    if (!paused) {
+      moving = advanceWanderSteering(this, dt, otherRigs, {
+        yawRate: 2.6,
+        minAlign: 0.1,
+        walkSpeed: 0.115,
+        defaultTargetFn: () => ({
+          x: -1.35 + Math.random() * 2.5,
+          z: -0.2 + Math.random() * 1.2
+        })
+      });
+    }
+
+    const targetFactor = moving ? 1 : 0;
+    this.speedFactor += (targetFactor - this.speedFactor) * Math.min(1, dt * 6);
+
+    const gy = this.sampleGroundY(this.pos.x, this.pos.z);
+    const fwdX = Math.sin(this.yaw) * 0.15;
+    const fwdZ = Math.cos(this.yaw) * 0.15;
+    const slopePitch = THREE.MathUtils.clamp(
+      Math.atan2(
+        this.sampleGroundY(this.pos.x - fwdX, this.pos.z - fwdZ) -
+          this.sampleGroundY(this.pos.x + fwdX, this.pos.z + fwdZ),
+        0.3
+      ),
+      -0.36,
+      0.36
+    );
+
+    const displayTarget = isHovered ? 1 : 0;
+    const displayRate = isHovered ? 4.5 : 2.5;
+    this.displayBlend += (displayTarget - this.displayBlend) * Math.min(1, dt * displayRate);
+    const db = this.displayBlend;
+    const d = db * db * (3 - 2 * db);
+
+    // Rhythmic leaf-mimic side-to-side sway (accentuated during hover display)
+    const swayPhase = elapsed * 2.25 + this.phaseOffset;
+    const swayOffset = Math.sin(swayPhase) * THREE.MathUtils.lerp(0.022, 0.036, d);
+    const swayRoll = Math.sin(swayPhase) * THREE.MathUtils.lerp(0.055, 0.095, d);
+    const rightX = Math.cos(this.yaw);
+    const rightZ = -Math.sin(this.yaw);
+
+    this.bodyGroup.position.set(this.pos.x + rightX * swayOffset, gy, this.pos.z + rightZ * swayOffset);
+    this.bodyGroup.rotation.x += (slopePitch - this.bodyGroup.rotation.x) * Math.min(1, dt * 8);
+    this.bodyGroup.rotation.y = this.yaw;
+    this.bodyGroup.rotation.z = swayRoll;
+    this.bodyGroup.updateMatrixWorld(true);
+
+    // Upright prothorax rear, level head tracking, high pink abdomen & spread raptorial display
+    this.thoraxPivot.rotation.x = THREE.MathUtils.lerp(0.66, 0.34, d);
+    this.headPivot.rotation.x = THREE.MathUtils.lerp(-0.6, -0.32, d);
+    this.headPivot.rotation.y = Math.sin(elapsed * 1.4 + this.phaseOffset) * 0.24;
+    this.abdomenPivot.rotation.x = THREE.MathUtils.lerp(-0.34, -0.56, d);
+    this.forelegs.forEach((f, idx) => {
+      f.armPivot.rotation.y = f.side * 0.58 * d;
+      f.armPivot.rotation.z = -f.side * 0.38 * d;
+      f.armPivot.rotation.x = -0.32 * d + Math.sin(elapsed * 2.6 + idx * 0.5 + this.phaseOffset) * 0.07;
+    });
+
+    // Diagonal 4-leg alternating stepping: [L0, R1] vs [R0, L1]
+    const diags = [
+      [0, 3],
+      [1, 2]
+    ];
+    const velLead = moving
+      ? new THREE.Vector3(Math.sin(this.yaw) * 0.062, 0, Math.cos(this.yaw) * 0.062)
+      : null;
+
+    this.gaitCooldown -= dt;
+    const activeGroup = diags[this.activeDiag];
+    const activeStepping = activeGroup.some((idx) => this.legs[idx].stepping);
+
+    if (!activeStepping && this.gaitCooldown <= 0) {
+      const nextDiag = 1 - this.activeDiag;
+      const cand = diags[nextDiag];
+      let maxStretch = 0;
+      const ideals = new Map();
+
+      cand.forEach((idx) => {
+        const leg = this.legs[idx];
+        const ideal = leg.computeIdealWorldFoot(this.bodyGroup, this.sampleGroundY, velLead);
+        ideals.set(idx, ideal);
+        const d = leg.plantedPos.distanceTo(ideal);
+        if (d > maxStretch) maxStretch = d;
+      });
+
+      if (maxStretch > 0.032) {
+        this.activeDiag = nextDiag;
+        this.gaitCooldown = 0.06;
+        cand.forEach((idx) => this.legs[idx].startStep(ideals.get(idx)));
+      }
+    }
+
+    this.legs.forEach((leg) => leg.advance(dt, this.bodyGroup));
+  }
+
+  dispose(scene) {
+    scene.remove(this.worldGroup);
+    this.abdomenTex.dispose();
+    this.geometriesToDispose.forEach((g) => g.dispose());
   }
 }
 
 export function createArthropodRig(speciesMeta, opts) {
-  if (speciesMeta.rigType === 'coccinella-septempunctata' || speciesMeta.fallbackArchetype === 'ladybug') {
+  const rigType = speciesMeta.rigType || '';
+  const archetype = speciesMeta.fallbackArchetype || '';
+
+  if (rigType === 'coccinella-septempunctata' || archetype === 'ladybug') {
     return new CoccinellaRig(opts);
+  }
+  if (rigType === 'cubaris-rubber-ducky') {
+    return new ArmadillidiumRig({ ...opts, variant: 'rubber-ducky' });
+  }
+  if (rigType === 'cornu-aspersum' || archetype === 'snail') {
+    return new CornuRig(opts);
+  }
+  if (rigType === 'phidippus-audax' || archetype === 'spider') {
+    return new PhidippusRig(opts);
+  }
+  if (rigType === 'hymenopus-coronatus' || archetype === 'mantis') {
+    return new HymenopusRig(opts);
   }
   return new ArmadillidiumRig(opts);
 }

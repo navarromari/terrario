@@ -48,7 +48,9 @@ const MIME_TYPES = {
 
 const USER_AGENT = 'TerrariumArchive/0.1 (educational-naturalist-project)';
 const CACHE_TTL_MS = 15 * 60 * 1000;
+const PHOTO_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const apiCache = new Map();
+let starterPhotoCache = { ts: 0, map: null };
 
 function getCached(key) {
   const entry = apiCache.get(key);
@@ -102,7 +104,7 @@ function ensureTerrariumsFile() {
           {
             instanceId: 'spec-roly-1',
             speciesId: 'armadillidium-vulgare',
-            nickname: 'Roly',
+            nickname: '',
             note: 'scuttling around the warm sunlit soil',
             x: -0.22,
             z: 1.05,
@@ -111,7 +113,7 @@ function ensureTerrariumsFile() {
           {
             instanceId: 'spec-theo-2',
             speciesId: 'coccinella-septempunctata',
-            nickname: 'Theo',
+            nickname: '',
             note: "that's my favorite!",
             x: 0.9,
             z: 0.16,
@@ -159,6 +161,17 @@ function filterLicenseSafePhoto(photo) {
   };
 }
 
+function pickLicenseSafeTaxonPhoto(taxon) {
+  if (!taxon) return null;
+  const direct = filterLicenseSafePhoto(taxon.default_photo);
+  if (direct) return direct;
+  for (const tp of taxon.taxon_photos || []) {
+    const safe = filterLicenseSafePhoto(tp && tp.photo);
+    if (safe) return safe;
+  }
+  return null;
+}
+
 async function fetchJson(url) {
   const res = await fetch(url, {
     headers: {
@@ -199,12 +212,39 @@ function readBody(req) {
   });
 }
 
+async function getStarterPhotoMap(catalog) {
+  if (starterPhotoCache.map && Date.now() - starterPhotoCache.ts < PHOTO_CACHE_TTL_MS) {
+    return starterPhotoCache.map;
+  }
+
+  const ids = [...new Set(catalog.map((s) => s.inatTaxonId).filter(Boolean))];
+  const photoMap = new Map();
+  if (!ids.length) return photoMap;
+
+  try {
+    const data = await fetchJson(`https://api.inaturalist.org/v1/taxa/${ids.join(',')}`);
+    for (const t of data.results || []) {
+      const safe = pickLicenseSafeTaxonPhoto(t);
+      if (safe) photoMap.set(t.id, safe);
+    }
+    if (photoMap.size > 0) {
+      starterPhotoCache = { ts: Date.now(), map: photoMap };
+    }
+  } catch {
+    // Keep cache empty on offline/transient failure so later requests can hydrate
+  }
+  return photoMap;
+}
+
 async function handleApi(req, res, urlObj) {
   const pathname = urlObj.pathname;
 
   if (req.method === 'GET' && pathname === '/api/catalog') {
-    const catalog = loadStarterCatalog().map((sp) => ({
+    const rawCatalog = loadStarterCatalog();
+    const photoMap = await getStarterPhotoMap(rawCatalog);
+    const catalog = rawCatalog.map((sp) => ({
       ...sp,
+      photo: photoMap.get(sp.inatTaxonId) || null,
       modelFilePresent: hasModelFile(sp)
     }));
     return sendJson(res, 200, { catalog });
@@ -213,7 +253,9 @@ async function handleApi(req, res, urlObj) {
   if (req.method === 'GET' && pathname === '/api/species/search') {
     const q = (urlObj.searchParams.get('q') || '').trim();
     const category = (urlObj.searchParams.get('category') || 'all').toLowerCase();
+    const explore = urlObj.searchParams.get('explore') === '1';
     const catalog = loadStarterCatalog();
+    const photoMap = await getStarterPhotoMap(catalog);
 
     // Local starter catalog matches first
     const qLower = q.toLowerCase();
@@ -244,15 +286,15 @@ async function handleApi(req, res, urlObj) {
         modelFilePresent: hasModelFile(sp),
         taxonomicStatus: sp.taxonomicStatus,
         inStarterCatalog: true,
-        photo: null,
+        photo: photoMap.get(sp.inatTaxonId) || null,
         inatUrl: `https://www.inaturalist.org/taxa/${sp.inatTaxonId}`
       }));
 
-    if (!q) {
+    if (!q && !explore) {
       return sendJson(res, 200, { results: localMatches, source: 'starter-catalog' });
     }
 
-    const cacheKey = `search:${category}:${qLower}`;
+    const cacheKey = `search:${category}:${explore ? '1' : '0'}:${qLower}`;
     const cached = getCached(cacheKey);
     if (cached) {
       return sendJson(res, 200, cached);
@@ -260,7 +302,8 @@ async function handleApi(req, res, urlObj) {
 
     const taxonId = INAT_CATEGORY_TAXON[category] || INAT_CATEGORY_TAXON.all;
     const inatEndpoint = new URL('https://api.inaturalist.org/v1/taxa');
-    inatEndpoint.searchParams.set('q', q);
+    if (q) inatEndpoint.searchParams.set('q', q);
+    else inatEndpoint.searchParams.set('order_by', 'observations_count');
     inatEndpoint.searchParams.set('taxon_id', taxonId);
     inatEndpoint.searchParams.set('rank', 'species,genus');
     inatEndpoint.searchParams.set('per_page', '12');
@@ -374,7 +417,7 @@ async function handleApi(req, res, urlObj) {
             preferredCommonName: t.preferred_common_name || null,
             rank: t.rank,
             observationsCount: t.observations_count || 0,
-            photo: filterLicenseSafePhoto(t.default_photo),
+            photo: pickLicenseSafeTaxonPhoto(t),
             communitySummary: t.wikipedia_summary
               ? String(t.wikipedia_summary).replace(/<[^>]+>/g, '')
               : null,
@@ -437,7 +480,7 @@ async function handleApi(req, res, urlObj) {
             {
               instanceId: 'spec-' + crypto.randomBytes(4).toString('hex'),
               speciesId: 'armadillidium-vulgare',
-              nickname: 'Pip',
+              nickname: '',
               note: 'settling into the warm soil!',
               x: -1.25,
               z: 0.65,

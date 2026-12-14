@@ -9,7 +9,7 @@
     "taxonomicNote": "Formally described terrestrial isopod crustacean.",
     "taxonomy": "Animalia › Arthropoda › Malacostraca › Isopoda › Armadillidiidae",
     "inatTaxonId": 56083,
-    "gbifKey": 2207807,
+    "gbifKey": 2203611,
     "available": true,
     "modelUrl": null,
     "rigType": "armadillidium-vulgare",
@@ -28,7 +28,7 @@
     "specialistSources": [
       {
         "label": "Catalogue of Life / GBIF",
-        "url": "https://www.gbif.org/species/2207807"
+        "url": "https://www.gbif.org/species/2203611"
       },
       {
         "label": "Schmalfuss World Catalog of Terrestrial Isopods (ITIS)",
@@ -54,7 +54,7 @@
     "taxonomicNote": "Formally described coccinellid beetle.",
     "taxonomy": "Animalia › Arthropoda › Insecta › Coleoptera › Coccinellidae",
     "inatTaxonId": 51702,
-    "gbifKey": 1043188,
+    "gbifKey": 4990191,
     "available": true,
     "modelUrl": null,
     "rigType": "coccinella-septempunctata",
@@ -73,7 +73,7 @@
     "specialistSources": [
       {
         "label": "Catalogue of Life / GBIF",
-        "url": "https://www.gbif.org/species/1043188"
+        "url": "https://www.gbif.org/species/4990191"
       },
       {
         "label": "BugGuide",
@@ -94,11 +94,13 @@
     "taxonomicStatus": "undescribed-trade-taxon",
     "taxonomicNote": "Undescribed trade taxon (genus Cubaris). Hobbyist morphs like \"Rubber Ducky\" are not yet formally assigned a species binomial in scientific literature.",
     "taxonomy": "Animalia › Arthropoda › Malacostraca › Isopoda › Armadillidae",
-    "inatTaxonId": 325702,
-    "gbifKey": 2204037,
-    "available": false,
+    "inatTaxonId": 248840,
+    "gbifKey": 2202820,
+    "available": true,
     "modelUrl": null,
+    "rigType": "cubaris-rubber-ducky",
     "fallbackArchetype": "isopod",
+    "anatomy": "7 movable pereonites, 5 pleonites, 14 jointed legs (7 pairs), sunny yellow cephalon and telson with slate-grey mid-plates; metachronal wave gait.",
     "targetSize": 0.85,
     "groundOffset": 0,
     "habitat": "Warm, humid tropical limestone caves and mossy karst leaf litter (Thailand).",
@@ -110,11 +112,11 @@
     "specialistSources": [
       {
         "label": "Catalogue of Life / GBIF (Genus Cubaris)",
-        "url": "https://www.gbif.org/species/2204037"
+        "url": "https://www.gbif.org/species/2202820"
       },
       {
         "label": "iNaturalist (Genus Cubaris)",
-        "url": "https://www.inaturalist.org/taxa/325702-Cubaris"
+        "url": "https://www.inaturalist.org/taxa/248840-Cubaris"
       }
     ]
   },
@@ -127,11 +129,13 @@
     "taxonomicStatus": "accepted",
     "taxonomicNote": "Formally described hymenopodid mantis.",
     "taxonomy": "Animalia › Arthropoda › Insecta › Mantodea › Hymenopodidae",
-    "inatTaxonId": 122248,
-    "gbifKey": 1406359,
-    "available": false,
+    "inatTaxonId": 460388,
+    "gbifKey": 1406471,
+    "available": true,
     "modelUrl": null,
+    "rigType": "hymenopus-coronatus",
     "fallbackArchetype": "mantis",
+    "anatomy": "Triangular crowned head, 2 raptorial forelegs, 4 walking legs with petal-shaped femoral lobes (6 thoracic legs total), and pearlescent pink-and-cream abdomen.",
     "targetSize": 1.0,
     "groundOffset": 0,
     "habitat": "Humid Southeast Asian rainforest understories and flowering shrubs.",
@@ -143,11 +147,11 @@
     "specialistSources": [
       {
         "label": "Catalogue of Life / GBIF",
-        "url": "https://www.gbif.org/species/1406359"
+        "url": "https://www.gbif.org/species/1406471"
       },
       {
         "label": "iNaturalist",
-        "url": "https://www.inaturalist.org/taxa/122248-Hymenopus-coronatus"
+        "url": "https://www.inaturalist.org/taxa/460388-Hymenopus-coronatus"
       }
     ]
   },
@@ -161,10 +165,12 @@
     "taxonomicNote": "Formally described salticid jumping spider.",
     "taxonomy": "Animalia › Arthropoda › Arachnida › Araneae › Salticidae",
     "inatTaxonId": 53809,
-    "gbifKey": 5173155,
-    "available": false,
+    "gbifKey": 5173257,
+    "available": true,
     "modelUrl": null,
+    "rigType": "phidippus-audax",
     "fallbackArchetype": "spider",
+    "anatomy": "Velvety black cephalothorax with 8 eyes (2 huge forward telephoto eyes), iridescent emerald-green chelicerae, fuzzy pedipalps, 8 banded legs (4 pairs), and white-spotted abdomen.",
     "targetSize": 0.7,
     "groundOffset": 0,
     "habitat": "Sunny woodland edges, open meadows, and warm tree-bark crevices (North America).",
@@ -184,7 +190,7 @@
       },
       {
         "label": "Catalogue of Life / GBIF",
-        "url": "https://www.gbif.org/species/5173155"
+        "url": "https://www.gbif.org/species/5173257"
       },
       {
         "label": "iNaturalist",
@@ -201,11 +207,13 @@
     "taxonomicStatus": "accepted",
     "taxonomicNote": "Formally described terrestrial pulmonate gastropod.",
     "taxonomy": "Animalia › Mollusca › Gastropoda › Stylommatophora › Helicidae",
-    "inatTaxonId": 480299,
-    "gbifKey": 4564042,
-    "available": false,
+    "inatTaxonId": 480298,
+    "gbifKey": 5858758,
+    "available": true,
     "modelUrl": null,
+    "rigType": "cornu-aspersum",
     "fallbackArchetype": "snail",
+    "anatomy": "Dextral chestnut-and-cream spiral shell (4–4.5 whorls), muscular gliding foot (0 legs), 2 upper eyestalk tentacles, and 2 lower sensory feelers.",
     "targetSize": 0.75,
     "groundOffset": 0,
     "habitat": "Damp temperate gardens, hedgerows, mossy stone walls, and shaded leaf litter.",
@@ -217,11 +225,11 @@
     "specialistSources": [
       {
         "label": "Catalogue of Life / GBIF",
-        "url": "https://www.gbif.org/species/4564042"
+        "url": "https://www.gbif.org/species/5858758"
       },
       {
         "label": "iNaturalist",
-        "url": "https://www.inaturalist.org/taxa/480299-Cornu-aspersum"
+        "url": "https://www.inaturalist.org/taxa/480298-Cornu-aspersum"
       }
     ]
   }

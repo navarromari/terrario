@@ -57,6 +57,7 @@
       <div id="toast" class="game-toast hidden" role="status"></div>
 
       <!-- Slide-Over Search & Starter Catalog Drawer -->
+      <div id="drawer-backdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
       <aside id="search-drawer" class="drawer hidden" aria-label="Search verified specimens">
         <div class="drawer-header">
           <div>
@@ -86,7 +87,12 @@
           <button type="button" data-cat="butterflies" class="cat-pill">Butterflies</button>
         </div>
 
-        <div id="search-status" class="search-status"></div>
+        <div class="drawer-filter-row">
+          <div id="search-status" class="search-status"></div>
+          <button id="ready-only-btn" type="button" class="filter-toggle" aria-pressed="false">
+            3D Ready Only
+          </button>
+        </div>
         <div id="search-results" class="search-results"></div>
       </aside>
 
