@@ -71,28 +71,15 @@
           <input
             id="search-input"
             type="search"
-            placeholder="Search common or scientific name (e.g. ladybug, mantis, Cubaris)..."
+            placeholder="Search by common or scientific name..."
             autocomplete="off"
           />
           <button type="submit" class="game-btn game-btn-primary">Search</button>
         </form>
 
-        <div id="category-pills" class="category-pills" role="tablist" aria-label="Filter by taxonomic group">
-          <button type="button" data-cat="all" class="cat-pill active">All</button>
-          <button type="button" data-cat="isopods" class="cat-pill">Isopods</button>
-          <button type="button" data-cat="beetles" class="cat-pill">Beetles</button>
-          <button type="button" data-cat="mantises" class="cat-pill">Mantises</button>
-          <button type="button" data-cat="spiders" class="cat-pill">Spiders</button>
-          <button type="button" data-cat="snails" class="cat-pill">Snails</button>
-          <button type="button" data-cat="butterflies" class="cat-pill">Butterflies</button>
-        </div>
+        <div id="drawer-subnav" class="drawer-subnav hidden"></div>
 
-        <div class="drawer-filter-row">
-          <div id="search-status" class="search-status"></div>
-          <button id="ready-only-btn" type="button" class="filter-toggle" aria-pressed="false">
-            3D Ready Only
-          </button>
-        </div>
+        <div id="search-status" class="search-status"></div>
         <div id="search-results" class="search-results"></div>
       </aside>
 
@@ -178,7 +165,7 @@
                 <button id="fc-add-to-tank-btn" type="button" class="game-btn game-btn-primary">+ Add to Terrarium</button>
               </div>
               <div id="fc-add-unavailable-wrap" class="fc-add-row hidden">
-                <span><strong>3D Model Coming Soon</strong> — verified species entry is ready to read, and its 3D model is not built yet.</span>
+                <span>This specimen is not available to add yet.</span>
               </div>
             </div>
 

@@ -254,6 +254,8 @@ async function handleApi(req, res, urlObj) {
     const q = (urlObj.searchParams.get('q') || '').trim();
     const category = (urlObj.searchParams.get('category') || 'all').toLowerCase();
     const explore = urlObj.searchParams.get('explore') === '1';
+    const page = Math.max(1, Math.min(500, parseInt(urlObj.searchParams.get('page') || '1', 10) || 1));
+    const perPage = 20;
     const catalog = loadStarterCatalog();
     const photoMap = await getStarterPhotoMap(catalog);
 
@@ -291,10 +293,17 @@ async function handleApi(req, res, urlObj) {
       }));
 
     if (!q && !explore) {
-      return sendJson(res, 200, { results: localMatches, source: 'starter-catalog' });
+      return sendJson(res, 200, {
+        results: page === 1 ? localMatches : [],
+        page,
+        perPage,
+        totalResults: localMatches.length,
+        hasMore: false,
+        source: 'starter-catalog'
+      });
     }
 
-    const cacheKey = `search:${category}:${explore ? '1' : '0'}:${qLower}`;
+    const cacheKey = `search:${category}:${explore ? '1' : '0'}:p${page}:${qLower}`;
     const cached = getCached(cacheKey);
     if (cached) {
       return sendJson(res, 200, cached);
@@ -306,12 +315,15 @@ async function handleApi(req, res, urlObj) {
     else inatEndpoint.searchParams.set('order_by', 'observations_count');
     inatEndpoint.searchParams.set('taxon_id', taxonId);
     inatEndpoint.searchParams.set('rank', 'species,genus');
-    inatEndpoint.searchParams.set('per_page', '12');
+    inatEndpoint.searchParams.set('per_page', String(perPage));
+    inatEndpoint.searchParams.set('page', String(page));
 
     let remoteResults = [];
+    let remoteTotal = 0;
     let upstreamError = null;
     try {
       const data = await fetchJson(inatEndpoint.toString());
+      remoteTotal = Number(data.total_results) || 0;
       const byInatId = new Map(catalog.map((s) => [s.inatTaxonId, s]));
       const bySciName = new Map(catalog.map((s) => [s.scientificName.toLowerCase(), s]));
 
@@ -336,7 +348,7 @@ async function handleApi(req, res, urlObj) {
           modelFilePresent: matched ? hasModelFile(matched) : false,
           taxonomicStatus: matched ? matched.taxonomicStatus : taxon.rank,
           inStarterCatalog: Boolean(matched),
-          photo: filterLicenseSafePhoto(taxon.default_photo),
+          photo: pickLicenseSafeTaxonPhoto(taxon),
           inatUrl: `https://www.inaturalist.org/taxa/${taxon.id}`
         };
       });
@@ -344,14 +356,20 @@ async function handleApi(req, res, urlObj) {
       upstreamError = err.message;
     }
 
-    // Deduplicate local matches + remote results
+    // Deduplicate remote matches against local starter matches across every page
     const seenInat = new Set(localMatches.map((m) => m.inatTaxonId));
-    const merged = [
-      ...localMatches,
-      ...remoteResults.filter((r) => !seenInat.has(r.inatTaxonId))
-    ];
+    const dedupedRemote = remoteResults.filter((r) => !seenInat.has(r.inatTaxonId));
+    const merged = page === 1 ? [...localMatches, ...dedupedRemote] : dedupedRemote;
+    const cappedTotal = Math.min(remoteTotal, 10000);
+    const hasMore = !upstreamError && remoteResults.length > 0 && page * perPage < cappedTotal;
+    const totalResults = upstreamError ? localMatches.length : Math.max(remoteTotal, merged.length);
+
     const payload = {
       results: merged,
+      page,
+      perPage,
+      totalResults,
+      hasMore,
       source: upstreamError ? 'starter-catalog-fallback' : 'inaturalist+starter-catalog',
       upstreamError
     };

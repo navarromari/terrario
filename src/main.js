@@ -30,11 +30,15 @@ const state = {
   ownerMode: false,
   editToken: null,
   selectedInstanceId: null,
-  activeCategory: 'all',
-  readyOnly: false,
+  activeCategory: null,
   lastSearchResults: [],
   lastUpstreamError: null,
   lastSearchExplore: false,
+  lastSearchQuery: '',
+  searchPage: 1,
+  searchHasMore: false,
+  searchTotalResults: 0,
+  isLoadingMore: false,
   searchAbortController: null,
   searchDebounceTimer: null,
   modalContext: null // { type: 'placed', instanceId } | { type: 'catalog', item }
@@ -58,10 +62,42 @@ const searchDrawer = document.getElementById('search-drawer');
 const closeSearchBtn = document.getElementById('close-search-btn');
 const searchForm = document.getElementById('search-form');
 const searchInput = document.getElementById('search-input');
-const categoryPills = document.getElementById('category-pills');
-const readyOnlyBtn = document.getElementById('ready-only-btn');
+const drawerSubnav = document.getElementById('drawer-subnav');
 const searchStatus = document.getElementById('search-status');
 const searchResultsEl = document.getElementById('search-results');
+
+const CATEGORY_GROUPS = [
+  {
+    id: 'isopods',
+    label: 'Isopods',
+    icon: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="12" rx="5.5" ry="7.5" fill="currentColor" fill-opacity="0.14"/><path d="M7.2 9.5h9.6M6.8 12.2h10.4M7.4 15h9.2"/><path d="M9.5 5.2L8 3.2M14.5 5.2L16 3.2"/></svg>`
+  },
+  {
+    id: 'beetles',
+    label: 'Beetles',
+    icon: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="13" rx="5.5" ry="6.2" fill="currentColor" fill-opacity="0.14"/><path d="M12 7v12M8.8 7a3.2 3.2 0 0 1 6.4 0"/><path d="M6.5 10.5l-2.5-1M6.2 13.5l-2.7.2M6.8 16.5l-2.3 1.2M17.5 10.5l2.5-1M17.8 13.5l2.7.2M17.2 16.5l2.3 1.2"/></svg>`
+  },
+  {
+    id: 'mantises',
+    label: 'Mantises',
+    icon: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.5v7.5l-3.5 6M12 13l3.5 6"/><path d="M12 8.2L7.5 7l-1.5 3M12 8.2L16.5 7l1.5 3"/><polygon points="12,3.5 9.6,6 14.4,6" fill="currentColor" fill-opacity="0.2"/></svg>`
+  },
+  {
+    id: 'spiders',
+    label: 'Spiders',
+    icon: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9.5" r="2.5" fill="currentColor" fill-opacity="0.2"/><ellipse cx="12" cy="15.2" rx="3.5" ry="4" fill="currentColor" fill-opacity="0.14"/><path d="M9.5 8.5L5.5 5M9.5 10.5L4.5 10.5M9.5 12L5 15M9.5 13.5L6.5 19M14.5 8.5L18.5 5M14.5 10.5L19.5 10.5M14.5 12L19 15M14.5 13.5L17.5 19"/></svg>`
+  },
+  {
+    id: 'snails',
+    label: 'Snails',
+    icon: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17.5h13.5c2 0 3.2-1.2 3-2.6-.2-1.2-1.6-1.8-2.8-1.4"/><circle cx="10.2" cy="12" r="5" fill="currentColor" fill-opacity="0.14"/><path d="M10.2 12c1.2 0 1.8-.9 1.6-1.8-.3-1.1-1.7-1.4-2.6-.8-1.2.8-1.3 2.5-.3 3.5"/><path d="M18.6 13.5l1.2-3.5M17 13.2l.4-3.6"/></svg>`
+  },
+  {
+    id: 'butterflies',
+    label: 'Butterflies',
+    icon: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7.5v9.5"/><path d="M12 10.5C9.5 6 4.2 5.5 4.2 9.5c0 2.4 2.5 3.8 5 3.6-2.4.7-3.6 2.5-2.4 4.3 1.4 2 4.2.5 5.2-2.2"/><path d="M12 10.5C14.5 6 19.8 5.5 19.8 9.5c0 2.4-2.5 3.8-5 3.6 2.4.7 3.6 2.5 2.4 4.3-1.4 2-4.2.5-5.2-2.2"/></svg>`
+  }
+];
 
 // Field Card modal refs
 const fieldBackdrop = document.getElementById('field-modal-backdrop');
@@ -205,6 +241,14 @@ async function refreshSceneAndUi() {
   if (state.terrarium) {
     await scene3d.syncSpecimens(state.terrarium.specimens, state.catalogById);
   }
+  if (!searchDrawer.classList.contains('hidden')) {
+    const query = searchInput.value.trim();
+    if (!query && !state.activeCategory) {
+      renderBrowseHome();
+    } else if (state.lastSearchResults.length) {
+      renderSearchResults(state.lastSearchResults, state.lastUpstreamError, { query });
+    }
+  }
 }
 
 async function loadInitialData() {
@@ -225,7 +269,7 @@ async function loadInitialData() {
   if (state.editToken) state.ownerMode = true;
 
   await refreshSceneAndUi();
-  await runSearch('');
+  renderBrowseHome();
 }
 
 async function ensureOwnerToken() {
@@ -266,15 +310,214 @@ async function saveTerrariumChanges(updatedSpecimens) {
 }
 
 // --- Search & Catalog Drawer ---
+function getTankSpeciesCounts() {
+  const counts = new Map();
+  const specimens = (state.terrarium && state.terrarium.specimens) || [];
+  specimens.forEach((s) => {
+    counts.set(s.speciesId, (counts.get(s.speciesId) || 0) + 1);
+  });
+  return counts;
+}
+
+function createResultCard(item, tankCounts) {
+  const isSelectable = Boolean(item.available);
+  const card = document.createElement('div');
+  card.className = isSelectable ? 'result-card' : 'result-card is-unavailable';
+  if (isSelectable) {
+    card.tabIndex = 0;
+  } else {
+    card.setAttribute('aria-disabled', 'true');
+    card.title = 'Unavailable for selection';
+  }
+
+  let thumb;
+  if (item.photo && item.photo.squareUrl) {
+    thumb = document.createElement('img');
+    thumb.className = 'result-thumb';
+    thumb.src = item.photo.squareUrl;
+    thumb.alt = item.commonName;
+  } else {
+    thumb = document.createElement('div');
+    thumb.className = 'result-thumb';
+    thumb.innerHTML = `
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 19c0-7.5 5.5-13.5 14-14-0.5 8.5-6.5 14-14 14z" />
+        <path d="M5 19c4-4 8.5-7.5 14-14" />
+      </svg>
+    `;
+  }
+
+  const info = document.createElement('div');
+  info.className = 'result-info';
+
+  const nameEl = document.createElement('p');
+  nameEl.className = 'result-name';
+  nameEl.textContent = item.commonName;
+
+  const sciEl = document.createElement('p');
+  sciEl.className = 'result-sci';
+  sciEl.textContent = item.scientificName;
+
+  info.appendChild(nameEl);
+  info.appendChild(sciEl);
+
+  card.appendChild(thumb);
+  card.appendChild(info);
+
+  const countInTank = isSelectable ? tankCounts.get(item.id) || 0 : 0;
+  if (countInTank > 0) {
+    const inTank = document.createElement('span');
+    inTank.className = 'in-tank-pill';
+    inTank.textContent = countInTank > 1 ? `In tank · ${countInTank}` : 'In tank';
+    card.appendChild(inTank);
+  }
+
+  if (isSelectable) {
+    card.addEventListener('click', () => openCatalogFieldCard(item));
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openCatalogFieldCard(item);
+      }
+    });
+  }
+  return card;
+}
+
+function renderDrawerSubnav({ query }) {
+  if (!query && !state.activeCategory) {
+    drawerSubnav.innerHTML = '';
+    drawerSubnav.classList.add('hidden');
+    return;
+  }
+
+  drawerSubnav.innerHTML = '';
+  drawerSubnav.classList.remove('hidden');
+
+  const backBtn = document.createElement('button');
+  backBtn.type = 'button';
+  backBtn.className = 'back-pill-btn';
+  backBtn.textContent = '← Categories';
+  backBtn.addEventListener('click', () => {
+    clearTimeout(state.searchDebounceTimer);
+    if (state.searchAbortController) {
+      state.searchAbortController.abort();
+    }
+    state.activeCategory = null;
+    searchInput.value = '';
+    renderBrowseHome();
+  });
+  drawerSubnav.appendChild(backBtn);
+
+  if (state.activeCategory) {
+    const group = CATEGORY_GROUPS.find((g) => g.id === state.activeCategory);
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'active-cat-chip';
+    chip.innerHTML = `<span>${group ? group.label : state.activeCategory}</span><span aria-hidden="true">×</span>`;
+    chip.setAttribute('aria-label', `Clear ${group ? group.label : state.activeCategory} filter`);
+    chip.addEventListener('click', () => {
+      state.activeCategory = null;
+      runSearch(searchInput.value.trim());
+    });
+    drawerSubnav.appendChild(chip);
+  }
+}
+
 function openSearchDrawer() {
   drawerBackdrop.classList.remove('hidden');
   searchDrawer.classList.remove('hidden');
+  if (!searchInput.value.trim() && !state.activeCategory) {
+    renderBrowseHome();
+  } else if (state.lastSearchResults.length) {
+    renderSearchResults(state.lastSearchResults, state.lastUpstreamError, {
+      query: searchInput.value.trim()
+    });
+  }
   searchInput.focus();
 }
 
 function closeSearchDrawer() {
   searchDrawer.classList.add('hidden');
   drawerBackdrop.classList.add('hidden');
+}
+
+function renderBrowseHome() {
+  state.lastSearchResults = [];
+  state.lastUpstreamError = null;
+  state.lastSearchQuery = '';
+  state.searchPage = 1;
+  state.searchHasMore = false;
+  state.searchTotalResults = 0;
+  state.isLoadingMore = false;
+  drawerSubnav.innerHTML = '';
+  drawerSubnav.classList.add('hidden');
+  searchStatus.textContent = '';
+  searchResultsEl.innerHTML = '';
+
+  const groupSection = document.createElement('section');
+  groupSection.className = 'browse-section';
+
+  const groupHeader = document.createElement('div');
+  groupHeader.className = 'browse-section-header';
+  const groupLabel = document.createElement('h3');
+  groupLabel.className = 'browse-section-label';
+  groupLabel.textContent = 'Browse by Group';
+  groupHeader.appendChild(groupLabel);
+  groupSection.appendChild(groupHeader);
+
+  const grid = document.createElement('div');
+  grid.className = 'category-grid';
+
+  CATEGORY_GROUPS.forEach((group) => {
+    const availCount = state.catalog.filter((c) => c.category === group.id && c.available).length;
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = availCount === 0 ? 'cat-tile is-empty' : 'cat-tile';
+    tile.dataset.cat = group.id;
+    tile.innerHTML = `
+      <span class="cat-tile-icon">${group.icon}</span>
+      <span class="cat-tile-text">
+        <span class="cat-tile-name">${group.label}</span>
+        <span class="cat-tile-meta">${availCount} available</span>
+      </span>
+    `;
+    tile.addEventListener('click', () => {
+      state.activeCategory = group.id;
+      runSearch(searchInput.value.trim());
+    });
+    grid.appendChild(tile);
+  });
+
+  groupSection.appendChild(grid);
+  searchResultsEl.appendChild(groupSection);
+
+  const collectible = state.catalog.filter((c) => c.available);
+  if (collectible.length) {
+    const shelfSection = document.createElement('section');
+    shelfSection.className = 'browse-section';
+
+    const shelfHeader = document.createElement('div');
+    shelfHeader.className = 'browse-section-header';
+    const shelfLabel = document.createElement('h3');
+    shelfLabel.className = 'browse-section-label';
+    shelfLabel.textContent = 'Collectible Now';
+    const shelfCount = document.createElement('span');
+    shelfCount.className = 'browse-section-count';
+    shelfCount.textContent = `${collectible.length} species`;
+    shelfHeader.appendChild(shelfLabel);
+    shelfHeader.appendChild(shelfCount);
+    shelfSection.appendChild(shelfHeader);
+
+    const listWrap = document.createElement('div');
+    listWrap.className = 'browse-card-list';
+    const tankCounts = getTankSpeciesCounts();
+    collectible.forEach((item) => {
+      listWrap.appendChild(createResultCard(item, tankCounts));
+    });
+    shelfSection.appendChild(listWrap);
+    searchResultsEl.appendChild(shelfSection);
+  }
 }
 
 function renderSearchSkeletons(count = 4) {
@@ -288,7 +531,6 @@ function renderSearchSkeletons(count = 4) {
       <div class="skeleton-lines">
         <div class="skeleton-line skeleton-line-lg"></div>
         <div class="skeleton-line skeleton-line-sm"></div>
-        <div class="skeleton-line skeleton-line-pill"></div>
       </div>
     `;
     searchResultsEl.appendChild(card);
@@ -300,44 +542,126 @@ async function runSearch(query, { explore = false } = {}) {
   if (state.searchAbortController) {
     state.searchAbortController.abort();
   }
-  const controller = new AbortController();
-  state.searchAbortController = controller;
-  state.lastSearchExplore = explore;
 
-  const isRemote = Boolean(query) || explore;
-  searchStatus.textContent = explore
-    ? `Exploring ${state.activeCategory} on iNaturalist...`
-    : query
-      ? `Searching iNaturalist for "${query}"...`
-      : 'Starter catalog';
+  state.searchPage = 1;
+  state.searchHasMore = false;
+  state.searchTotalResults = 0;
+  state.isLoadingMore = false;
+  state.lastSearchQuery = query;
 
-  let skeletonTimer = null;
-  if (isRemote) {
-    skeletonTimer = setTimeout(() => {
-      if (!controller.signal.aborted) {
-        renderSearchSkeletons(4);
-      }
-    }, 180);
+  if (!query && !state.activeCategory) {
+    renderBrowseHome();
+    return;
   }
 
+  renderDrawerSubnav({ query });
+
+  const controller = new AbortController();
+  state.searchAbortController = controller;
+  const apiCategory = state.activeCategory || 'all';
+  const shouldExplore = explore || (!query && Boolean(state.activeCategory));
+  state.lastSearchExplore = shouldExplore;
+
+  const activeGroup = CATEGORY_GROUPS.find((g) => g.id === state.activeCategory);
+  searchStatus.textContent = query
+    ? `Searching for "${query}"...`
+    : `Loading ${activeGroup ? activeGroup.label.toLowerCase() : state.activeCategory}...`;
+
+  const skeletonTimer = setTimeout(() => {
+    if (!controller.signal.aborted) {
+      renderSearchSkeletons(4);
+    }
+  }, 180);
+
   try {
-    const url = `/api/species/search?q=${encodeURIComponent(query)}&category=${encodeURIComponent(state.activeCategory)}${explore ? '&explore=1' : ''}`;
+    const url = `/api/species/search?q=${encodeURIComponent(query)}&category=${encodeURIComponent(apiCategory)}&page=1${shouldExplore ? '&explore=1' : ''}`;
     const res = await fetch(url, { signal: controller.signal });
     const data = await res.json();
     clearTimeout(skeletonTimer);
     if (controller.signal.aborted) return;
 
     state.lastSearchResults = data.results || [];
+    state.searchPage = data.page || 1;
+    state.searchHasMore = Boolean(data.hasMore);
+    state.searchTotalResults = Number(data.totalResults) || state.lastSearchResults.length;
     state.lastUpstreamError = data.upstreamError || null;
-    renderSearchResults(state.lastSearchResults, state.lastUpstreamError, { query, explore });
+    renderSearchResults(state.lastSearchResults, state.lastUpstreamError, { query, explore: shouldExplore });
   } catch (err) {
     clearTimeout(skeletonTimer);
     if (err && err.name === 'AbortError') return;
-    searchStatus.textContent = 'Search failed — showing offline starter catalog.';
+    searchStatus.textContent = 'Search unavailable — could not reach specimen database.';
   }
 }
 
-function renderEmptySearchState({ query, explore, rawCount }) {
+async function loadMoreSearchResults() {
+  if (state.isLoadingMore || !state.searchHasMore) return;
+  state.isLoadingMore = true;
+
+  const btn = document.getElementById('load-more-btn');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Loading more...';
+  }
+
+  const controller = new AbortController();
+  state.searchAbortController = controller;
+  const nextPage = state.searchPage + 1;
+  const apiCategory = state.activeCategory || 'all';
+  const query = state.lastSearchQuery || '';
+  const shouldExplore = state.lastSearchExplore;
+
+  try {
+    const url = `/api/species/search?q=${encodeURIComponent(query)}&category=${encodeURIComponent(apiCategory)}&page=${nextPage}${shouldExplore ? '&explore=1' : ''}`;
+    const res = await fetch(url, { signal: controller.signal });
+    const data = await res.json();
+    if (controller.signal.aborted) return;
+
+    const existingKeys = new Set(
+      state.lastSearchResults.map((item) => (item.inatTaxonId ? `inat-${item.inatTaxonId}` : item.id))
+    );
+    const incoming = (data.results || []).filter((item) => {
+      const key = item.inatTaxonId ? `inat-${item.inatTaxonId}` : item.id;
+      if (existingKeys.has(key)) return false;
+      existingKeys.add(key);
+      return true;
+    });
+
+    state.lastSearchResults = [...state.lastSearchResults, ...incoming];
+    state.searchPage = data.page || nextPage;
+    state.searchHasMore = Boolean(data.hasMore);
+    state.searchTotalResults = Math.max(
+      Number(data.totalResults) || 0,
+      state.lastSearchResults.length
+    );
+    state.isLoadingMore = false;
+
+    const existingWrap = document.getElementById('load-more-wrap');
+    const tankCounts = getTankSpeciesCounts();
+    const frag = document.createDocumentFragment();
+    incoming.forEach((item) => {
+      frag.appendChild(createResultCard(item, tankCounts));
+    });
+    if (existingWrap && existingWrap.parentNode === searchResultsEl) {
+      searchResultsEl.insertBefore(frag, existingWrap);
+    } else {
+      searchResultsEl.appendChild(frag);
+    }
+
+    renderSearchStatus(state.lastSearchResults, data.upstreamError || state.lastUpstreamError);
+    renderLoadMoreFooter();
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    state.isLoadingMore = false;
+    const retryBtn = document.getElementById('load-more-btn');
+    if (retryBtn) {
+      retryBtn.disabled = false;
+      retryBtn.textContent = 'Load More';
+    }
+    showToast('Could not load more species — try again.');
+  }
+}
+
+function renderEmptySearchState({ query }) {
   const empty = document.createElement('div');
   empty.className = 'search-empty-card';
 
@@ -357,58 +681,24 @@ function renderEmptySearchState({ query, explore, rawCount }) {
     return btn;
   };
 
-  if (state.readyOnly && rawCount > 0) {
-    title.textContent = 'No 3D-ready matches here yet';
-    copy.textContent = `${rawCount} verified taxon record${rawCount === 1 ? ' is' : 's are'} available in Field Guide mode.`;
+  title.textContent = query ? `No matches for "${query}"` : 'No specimens found';
+  copy.textContent = 'Check your spelling or try a broader common or scientific name.';
+
+  if (query) {
     actions.appendChild(
-      makeBtn('Show All Species', true, () => {
-        state.readyOnly = false;
-        readyOnlyBtn.setAttribute('aria-pressed', 'false');
-        readyOnlyBtn.classList.remove('active');
-        renderSearchResults(state.lastSearchResults, state.lastUpstreamError, { query, explore });
-      })
-    );
-  } else if (!query && !explore && state.activeCategory !== 'all') {
-    const catLabel =
-      state.activeCategory.charAt(0).toUpperCase() + state.activeCategory.slice(1);
-    title.textContent = `No ${catLabel.toLowerCase()} in starter set yet`;
-    copy.textContent = `Search the live iNaturalist database to inspect verified ${catLabel.toLowerCase()} Field Cards.`;
-    actions.appendChild(
-      makeBtn(`Explore ${catLabel} on iNaturalist`, true, () => {
-        runSearch('', { explore: true });
-      })
-    );
-    actions.appendChild(
-      makeBtn('Show All Categories', false, () => {
-        state.activeCategory = 'all';
-        categoryPills.querySelectorAll('.cat-pill').forEach((p) => {
-          p.classList.toggle('active', p.dataset.cat === 'all');
-        });
+      makeBtn('Clear Search', true, () => {
+        searchInput.value = '';
         runSearch('');
       })
     );
-  } else {
-    title.textContent = query ? `No matches for "${query}"` : 'No species found here';
-    copy.textContent = 'Check your spelling or try a broader common or scientific name.';
-    if (query) {
-      actions.appendChild(
-        makeBtn('Clear Search', true, () => {
-          searchInput.value = '';
-          runSearch('');
-        })
-      );
-    }
-    if (state.activeCategory !== 'all') {
-      actions.appendChild(
-        makeBtn('All Categories', false, () => {
-          state.activeCategory = 'all';
-          categoryPills.querySelectorAll('.cat-pill').forEach((p) => {
-            p.classList.toggle('active', p.dataset.cat === 'all');
-          });
-          runSearch(searchInput.value.trim());
-        })
-      );
-    }
+  }
+  if (state.activeCategory) {
+    actions.appendChild(
+      makeBtn('Clear Category', !query, () => {
+        state.activeCategory = null;
+        runSearch(searchInput.value.trim());
+      })
+    );
   }
 
   empty.appendChild(title);
@@ -417,73 +707,56 @@ function renderEmptySearchState({ query, explore, rawCount }) {
   searchResultsEl.appendChild(empty);
 }
 
+function renderSearchStatus(list, upstreamError) {
+  if (upstreamError) {
+    searchStatus.textContent = `Offline starter results (${upstreamError})`;
+  } else if (!list.length) {
+    searchStatus.textContent = '0 found';
+  } else if (state.searchTotalResults > list.length) {
+    searchStatus.textContent = `Showing ${list.length.toLocaleString()} of ${state.searchTotalResults.toLocaleString()} verified species`;
+  } else {
+    searchStatus.textContent = `${list.length.toLocaleString()} verified species`;
+  }
+}
+
+function renderLoadMoreFooter() {
+  const existing = document.getElementById('load-more-wrap');
+  if (existing) existing.remove();
+  if (!state.searchHasMore) return;
+
+  const wrap = document.createElement('div');
+  wrap.id = 'load-more-wrap';
+  wrap.className = 'load-more-wrap';
+
+  const btn = document.createElement('button');
+  btn.id = 'load-more-btn';
+  btn.type = 'button';
+  btn.className = 'game-btn load-more-btn';
+  btn.textContent = state.isLoadingMore ? 'Loading more...' : 'Load More';
+  btn.disabled = state.isLoadingMore;
+  btn.addEventListener('click', loadMoreSearchResults);
+
+  wrap.appendChild(btn);
+  searchResultsEl.appendChild(wrap);
+}
+
 function renderSearchResults(results, upstreamError, meta = {}) {
   const query = meta.query !== undefined ? meta.query : searchInput.value.trim();
-  const explore = meta.explore !== undefined ? meta.explore : state.lastSearchExplore;
-  const filtered = state.readyOnly ? results.filter((r) => r.available) : results;
+  const list = results || [];
 
+  renderDrawerSubnav({ query });
   searchResultsEl.innerHTML = '';
-  if (upstreamError) {
-    searchStatus.textContent = `Offline starter catalog (${upstreamError})`;
-  } else if (!filtered.length) {
-    searchStatus.textContent = '0 shown';
-    renderEmptySearchState({ query, explore, rawCount: results.length });
+  renderSearchStatus(list, upstreamError);
+  if (!upstreamError && !list.length) {
+    renderEmptySearchState({ query });
     return;
-  } else {
-    searchStatus.textContent = `${filtered.length} verified species`;
   }
 
-  filtered.forEach((item) => {
-    const card = document.createElement('div');
-    card.className = 'result-card';
-    card.tabIndex = 0;
-
-    let thumb;
-    if (item.photo && item.photo.squareUrl) {
-      thumb = document.createElement('img');
-      thumb.className = 'result-thumb';
-      thumb.src = item.photo.squareUrl;
-      thumb.alt = item.commonName;
-    } else {
-      thumb = document.createElement('div');
-      thumb.className = 'result-thumb';
-      thumb.textContent = item.available ? '3D' : 'Info';
-    }
-
-    const info = document.createElement('div');
-    info.className = 'result-info';
-
-    const nameEl = document.createElement('p');
-    nameEl.className = 'result-name';
-    nameEl.textContent = item.commonName;
-
-    const sciEl = document.createElement('p');
-    sciEl.className = 'result-sci';
-    sciEl.textContent = item.scientificName;
-
-    const badges = document.createElement('div');
-    badges.className = 'result-badges';
-    const badge = document.createElement('span');
-    badge.className = item.available ? 'badge-avail' : 'badge-soon';
-    badge.textContent = item.available ? 'Available in 3D' : '3D Specimen Coming Soon';
-    badges.appendChild(badge);
-
-    info.appendChild(nameEl);
-    info.appendChild(sciEl);
-    info.appendChild(badges);
-
-    card.appendChild(thumb);
-    card.appendChild(info);
-
-    card.addEventListener('click', () => openCatalogFieldCard(item));
-    card.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        openCatalogFieldCard(item);
-      }
-    });
-    searchResultsEl.appendChild(card);
+  const tankCounts = getTankSpeciesCounts();
+  list.forEach((item) => {
+    searchResultsEl.appendChild(createResultCard(item, tankCounts));
   });
+  renderLoadMoreFooter();
 }
 
 // --- Field Card Modal ---
@@ -782,6 +1055,13 @@ drawerBackdrop.addEventListener('click', closeSearchDrawer);
 searchInput.addEventListener('input', () => {
   clearTimeout(state.searchDebounceTimer);
   const query = searchInput.value.trim();
+  if (!query && !state.activeCategory) {
+    if (state.searchAbortController) {
+      state.searchAbortController.abort();
+    }
+    renderBrowseHome();
+    return;
+  }
   state.searchDebounceTimer = setTimeout(() => {
     runSearch(query);
   }, 350);
@@ -790,22 +1070,6 @@ searchInput.addEventListener('input', () => {
 searchForm.addEventListener('submit', (e) => {
   e.preventDefault();
   runSearch(searchInput.value.trim());
-});
-
-categoryPills.addEventListener('click', (e) => {
-  const btn = e.target.closest('.cat-pill');
-  if (!btn) return;
-  categoryPills.querySelectorAll('.cat-pill').forEach((p) => p.classList.remove('active'));
-  btn.classList.add('active');
-  state.activeCategory = btn.dataset.cat;
-  runSearch(searchInput.value.trim());
-});
-
-readyOnlyBtn.addEventListener('click', () => {
-  state.readyOnly = !state.readyOnly;
-  readyOnlyBtn.setAttribute('aria-pressed', String(state.readyOnly));
-  readyOnlyBtn.classList.toggle('active', state.readyOnly);
-  renderSearchResults(state.lastSearchResults, state.lastUpstreamError);
 });
 
 fcTabsEl.addEventListener('click', (e) => {
