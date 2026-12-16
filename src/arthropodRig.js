@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createBatch2Rig } from './arthropodRigsBatch2.js';
 
 const _vA = new THREE.Vector3();
 const _vB = new THREE.Vector3();
@@ -73,7 +74,7 @@ function orientSegment(mesh, startWorld, endWorld) {
  * Single articulated 2-bone IK leg with tapered organic segments, world-locked
  * stance foothold, and parabolic swing arc.
  */
-class IKLeg {
+export class IKLeg {
   constructor({
     hipLocal,
     restFootLocal,
@@ -123,7 +124,8 @@ class IKLeg {
   }
 
   computeIdealWorldFoot(parentObj, sampleGroundY, leadVecWorld) {
-    const worldTarget = this.restFootLocal.clone().applyMatrix4(parentObj.matrixWorld);
+    parentObj.updateMatrix();
+    const worldTarget = this.restFootLocal.clone().applyMatrix4(parentObj.matrix);
     if (leadVecWorld) {
       worldTarget.add(leadVecWorld);
     }
@@ -170,10 +172,11 @@ class IKLeg {
   }
 
   solveAndApply(parentObj) {
-    const hipWorld = this.hipLocal.clone().applyMatrix4(parentObj.matrixWorld);
+    parentObj.updateMatrix();
+    const hipWorld = this.hipLocal.clone().applyMatrix4(parentObj.matrix);
     const poleWorld = this.poleLocal
       .clone()
-      .transformDirection(parentObj.matrixWorld)
+      .transformDirection(parentObj.matrix)
       .normalize();
 
     const { knee, foot } = solveTwoBoneIK(
@@ -307,7 +310,7 @@ function createIsopodCarapaceMaps(palette = 'vulgare') {
  * Builds one smooth, organic, shingle-overlapping isopod tergite plate with
  * hanging scalloped petal-like lateral margins (epimera) and curved anterior tuck-under.
  */
-function createShingledTergiteGeometry(width, height, length, flare = 0.024, opts = {}) {
+export function createShingledTergiteGeometry(width, height, length, flare = 0.024, opts = {}) {
   const uSegs = 24;
   const vSegs = 10;
   const positions = [];
@@ -364,28 +367,52 @@ function createShingledTergiteGeometry(width, height, length, flare = 0.024, opt
   return geo;
 }
 
-function advanceWanderSteering(
+export function advanceWanderSteering(
   rig,
   dt,
   otherRigs,
   { yawRate, minAlign, defaultTargetFn, walkSpeed = 0.2 }
 ) {
-  rig.waitTimer -= dt;
+  rig.isTurning = false;
+
+  const toTargetX = rig.targetX - rig.pos.x;
+  const toTargetZ = rig.targetZ - rig.pos.z;
+  const targetDist = Math.hypot(toTargetX, toTargetZ);
+
+  if (targetDist <= 0.12) {
+    rig.waitTimer -= dt;
+    rig.stuckTimer = 0;
+    rig._progressTimer = 0;
+    if (rig._lastCheckPos) {
+      rig._lastCheckPos.x = rig.pos.x;
+      rig._lastCheckPos.z = rig.pos.z;
+    }
+    if (rig.waitTimer <= 0) {
+      const nextTarget = rig.walkZone
+        ? rig.walkZone.pickSafeTarget(rig.pos.x, rig.pos.z)
+        : defaultTargetFn();
+      rig.targetX = nextTarget.x;
+      rig.targetZ = nextTarget.z;
+      rig.waitTimer = 1.2 + Math.random() * 1.8;
+    }
+    return false;
+  }
 
   let sepX = 0;
   let sepZ = 0;
   for (const other of otherRigs) {
-    if (other === rig) continue;
+    if (other === rig || other.isAerial) continue;
     const oCurled = other.isCurled && other.isCurled();
     const oPos =
       oCurled && other.getBodyCenterWorldPos
         ? other.getBodyCenterWorldPos()
         : other.getHeadWorldPos();
+    if (Math.abs((oPos.y !== undefined ? oPos.y : rig.pos.y) - rig.pos.y) > 0.45) continue;
     const ox = rig.pos.x - oPos.x;
     const oz = rig.pos.z - oPos.z;
     const d = Math.hypot(ox, oz);
-    const radius = oCurled ? 0.65 : 0.85;
-    const strength = oCurled ? 1.2 : 1.1;
+    const radius = oCurled ? 0.42 : 0.48;
+    const strength = 0.65;
     if (d > 0.001 && d < radius) {
       const push = (radius - d) / radius;
       sepX += (ox / d) * push * strength;
@@ -399,57 +426,221 @@ function advanceWanderSteering(
     sepZ += wr.z;
   }
 
-  const dx = rig.targetX - rig.pos.x + sepX;
-  const dz = rig.targetZ - rig.pos.z + sepZ;
-  const dist = Math.hypot(dx, dz);
+  const sepMag = Math.hypot(sepX, sepZ);
+  if (sepMag > 0.85) {
+    sepX = (sepX / sepMag) * 0.85;
+    sepZ = (sepZ / sepMag) * 0.85;
+  }
 
-  if (dist > 0.07) {
-    const desiredYaw = Math.atan2(dx, dz);
-    let diff = desiredYaw - rig.yaw;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
+  const dirX = toTargetX / targetDist + sepX;
+  const dirZ = toTargetZ / targetDist + sepZ;
+  const desiredYaw = Math.atan2(dirX, dirZ);
+  let diff = desiredYaw - rig.yaw;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
 
-    rig.yaw += diff * Math.min(1, dt * yawRate);
-    const alignment = Math.max(minAlign, Math.cos(diff));
-    const speed = walkSpeed * alignment * Math.max(0.35, rig.speedFactor);
-    const step = Math.min(dist, speed * dt);
+  rig.yaw += diff * Math.min(1, dt * yawRate);
+  const alignment = Math.max(minAlign, Math.cos(diff));
+  const speed = walkSpeed * alignment * Math.max(0.42, rig.speedFactor);
+  const step = Math.min(targetDist, speed * dt);
 
-    const nextX = rig.pos.x + Math.sin(rig.yaw) * step;
-    const nextZ = rig.pos.z + Math.cos(rig.yaw) * step;
-    const lookX = rig.pos.x + Math.sin(rig.yaw) * 0.32;
-    const lookZ = rig.pos.z + Math.cos(rig.yaw) * 0.32;
+  const nextX = rig.pos.x + Math.sin(rig.yaw) * step;
+  const nextZ = rig.pos.z + Math.cos(rig.yaw) * step;
+  const lookX = rig.pos.x + Math.sin(rig.yaw) * 0.2;
+  const lookZ = rig.pos.z + Math.cos(rig.yaw) * 0.2;
+
+  const hasClearance = rig.walkZone && rig.walkZone.clearanceScore;
+  const currClear = hasClearance ? rig.walkZone.clearanceScore(rig.pos.x, rig.pos.z) : 1.0;
+  const nextClear = hasClearance ? rig.walkZone.clearanceScore(nextX, nextZ) : 1.0;
+
+  let moved = false;
+  if (currClear < 1.0) {
+    if (nextClear > currClear - 0.001) {
+      rig.pos.x = nextX;
+      rig.pos.z = nextZ;
+      rig.stuckTimer = 0;
+      moved = true;
+    } else if (rig.walkZone && rig.walkZone.waterRepulsion) {
+      const esc = rig.walkZone.waterRepulsion(rig.pos.x, rig.pos.z);
+      if (Math.hypot(esc.x, esc.z) > 0.01) {
+        const escYaw = Math.atan2(esc.x, esc.z);
+        let escDiff = escYaw - rig.yaw;
+        while (escDiff > Math.PI) escDiff -= Math.PI * 2;
+        while (escDiff < -Math.PI) escDiff += Math.PI * 2;
+        rig.yaw += escDiff * Math.min(1, dt * yawRate * 1.4);
+      }
+      rig.isTurning = true;
+    }
+  } else {
     const pathClear =
       !rig.walkZone ||
       (rig.walkZone.isWalkable(nextX, nextZ) && rig.walkZone.isWalkable(lookX, lookZ));
-
     if (pathClear) {
       rig.pos.x = nextX;
       rig.pos.z = nextZ;
       rig.stuckTimer = 0;
-      return true;
+      moved = true;
+    } else if (rig.walkZone) {
+      const sideOffsets = diff >= 0 ? [0.45, -0.45] : [-0.45, 0.45];
+      for (const offset of sideOffsets) {
+        const candYaw = rig.yaw + offset;
+        const cx = rig.pos.x + Math.sin(candYaw) * step;
+        const cz = rig.pos.z + Math.cos(candYaw) * step;
+        const clx = rig.pos.x + Math.sin(candYaw) * 0.2;
+        const clz = rig.pos.z + Math.cos(candYaw) * 0.2;
+        if (rig.walkZone.isWalkable(cx, cz) && rig.walkZone.isWalkable(clx, clz)) {
+          rig.yaw += offset * Math.min(1, dt * yawRate * 1.3);
+          rig.pos.x = cx;
+          rig.pos.z = cz;
+          rig.stuckTimer = 0;
+          moved = true;
+          break;
+        }
+      }
     }
-
-    rig.stuckTimer = (rig.stuckTimer || 0) + dt;
-    if (Math.abs(diff) <= 0.35 || rig.stuckTimer > 0.85) {
-      const safe = rig.walkZone.pickSafeTarget(rig.pos.x, rig.pos.z);
-      rig.targetX = safe.x;
-      rig.targetZ = safe.z;
-      rig.stuckTimer = 0;
-      rig.waitTimer = 0.25;
-    }
-    return false;
   }
 
-  rig.stuckTimer = 0;
-  if (rig.waitTimer <= 0) {
-    const nextTarget = rig.walkZone
+  if (!rig._lastCheckPos) {
+    rig._lastCheckPos = { x: rig.pos.x, z: rig.pos.z };
+    rig._progressTimer = 0;
+  }
+  rig._progressTimer += dt;
+  if (rig._progressTimer >= 1.6) {
+    const progressDist = Math.hypot(
+      rig.pos.x - rig._lastCheckPos.x,
+      rig.pos.z - rig._lastCheckPos.z
+    );
+    rig._lastCheckPos.x = rig.pos.x;
+    rig._lastCheckPos.z = rig.pos.z;
+    rig._progressTimer = 0;
+    if (progressDist < 0.08) {
+      const fresh = rig.walkZone
+        ? rig.walkZone.pickSafeTarget(rig.pos.x, rig.pos.z)
+        : defaultTargetFn();
+      rig.targetX = fresh.x;
+      rig.targetZ = fresh.z;
+      rig.stuckTimer = 0;
+      rig.waitTimer = 0.2;
+      return false;
+    }
+  }
+
+  if (moved) return true;
+
+  rig.yaw += diff * Math.min(1, dt * yawRate * 0.4);
+  rig.isTurning = true;
+  rig.stuckTimer = (rig.stuckTimer || 0) + dt;
+  if (Math.abs(diff) <= 0.35 || rig.stuckTimer > 0.65) {
+    const safe = rig.walkZone
       ? rig.walkZone.pickSafeTarget(rig.pos.x, rig.pos.z)
       : defaultTargetFn();
-    rig.targetX = nextTarget.x;
-    rig.targetZ = nextTarget.z;
-    rig.waitTimer = 2.0 + Math.random() * 3.0;
+    rig.targetX = safe.x;
+    rig.targetZ = safe.z;
+    rig.stuckTimer = 0;
+    rig.waitTimer = 0.2;
   }
   return false;
+}
+
+export function turnTowardFaceYaw(rig, dt, faceYaw, rate = 4.2) {
+  if (faceYaw === null || faceYaw === undefined) return false;
+  let diff = faceYaw - rig.yaw;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  if (Math.abs(diff) < 0.015) return false;
+  rig.yaw += diff * Math.min(1, dt * rate);
+  return true;
+}
+
+export function turnSegmentedChainTowardYaw(rig, dt, faceYaw, rate = 3.6) {
+  if (faceYaw === null || faceYaw === undefined || !rig.nodes || rig.nodes.length < 5) {
+    return false;
+  }
+  let diff = faceYaw - rig.yaw;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  if (Math.abs(diff) < 0.015) return false;
+
+  const stepYaw = diff * Math.min(1, dt * rate);
+  const cosA = Math.cos(stepYaw);
+  const sinA = Math.sin(stepYaw);
+  const pivotX = rig.nodes[4].pos.x;
+  const pivotZ = rig.nodes[4].pos.z;
+
+  rig.nodes.forEach((node) => {
+    const dx = node.pos.x - pivotX;
+    const dz = node.pos.z - pivotZ;
+    const nx = pivotX + dx * cosA + dz * sinA;
+    const nz = pivotZ - dx * sinA + dz * cosA;
+    node.pos.x = nx;
+    node.pos.z = nz;
+    node.pos.y = rig.sampleGroundY(nx, nz) + node.rideHeight;
+    node.yaw += stepYaw;
+  });
+
+  rig.yaw += stepYaw;
+  rig.pos.x = rig.nodes[0].pos.x;
+  rig.pos.z = rig.nodes[0].pos.z;
+  return true;
+}
+
+export function setRigDragPosition(rig, x, z, yOpt = null) {
+  if (!rig) return;
+  if (rig.isAerial) {
+    const py = yOpt !== null && yOpt !== undefined ? yOpt : rig.pos.y;
+    rig.pos.set(x, py, z);
+    if (rig.airZone) rig.airZone.resolveAirPosition(rig.pos, 0.24);
+    rig.mode = 'fly';
+    rig.perchTarget = null;
+    rig.modeTimer = 4.5;
+    if (rig.flightTarget) rig.flightTarget.copy(rig.pos);
+    if (rig._syncPose) rig._syncPose(0);
+    return;
+  }
+
+  const gy = rig.sampleGroundY(x, z);
+  const prevX = rig.pos.x;
+  const prevZ = rig.pos.z;
+  rig.pos.set(x, gy, z);
+  rig.targetX = x;
+  rig.targetZ = z;
+  rig.waitTimer = 0.85;
+  rig.stuckTimer = 0;
+  rig._progressTimer = 0;
+  if (rig._lastCheckPos) {
+    rig._lastCheckPos.x = x;
+    rig._lastCheckPos.z = z;
+  }
+
+  if (rig.nodes && rig.nodes.length) {
+    if (rig.ballState && rig.ballState !== 'walk') {
+      const dx = x - prevX;
+      const dz = z - prevZ;
+      rig.ballAnchorX = x;
+      rig.ballAnchorZ = z;
+      rig.nodes.forEach((node) => {
+        node.pos.x += dx;
+        node.pos.z += dz;
+        node.pos.y = rig.sampleGroundY(node.pos.x, node.pos.z) + node.rideHeight;
+      });
+      if (rig._applyBallPose) rig._applyBallPose(0);
+    } else if (rig._resetChainPose) {
+      rig._resetChainPose();
+    } else if (rig._resetPose) {
+      rig._resetPose();
+    }
+    return;
+  }
+
+  if (rig.hopState) rig.hopState = null;
+  if (rig._snapToGround) {
+    rig._snapToGround();
+  } else if (rig._syncGroundPose) {
+    rig._syncGroundPose();
+  } else if (rig.bodyGroup) {
+    rig.bodyGroup.position.set(x, gy, z);
+    rig.bodyGroup.updateMatrixWorld(true);
+  }
 }
 
 export class ArmadillidiumRig {
@@ -529,7 +720,7 @@ export class ArmadillidiumRig {
     this.yaw = rotationY || 0;
     this.targetX = x;
     this.targetZ = z;
-    this.waitTimer = 1.0 + Math.random() * 2.0;
+    this.waitTimer = 0.35 + Math.random() * 0.85;
     this.stuckTimer = 0;
     this.phaseOffset = Math.random() * Math.PI * 2;
     this.speedFactor = 0;
@@ -940,7 +1131,7 @@ export class ArmadillidiumRig {
     });
   }
 
-  update(dt, elapsed, isPaused, otherRigs = [], isHovered = false) {
+  update(dt, elapsed, isPaused, otherRigs = [], isHovered = false, faceYaw = null) {
     if (isHovered) {
       this.triggerBallMode(0.45);
     }
@@ -992,19 +1183,24 @@ export class ArmadillidiumRig {
     }
 
     let moving = false;
+    let turning = false;
 
     if (!isPaused) {
       moving = advanceWanderSteering(this, dt, otherRigs, {
-        yawRate: 2.8,
-        minAlign: 0.25,
+        yawRate: 3.2,
+        minAlign: 0.32,
+        walkSpeed: 0.22,
         defaultTargetFn: () => ({
           x: -1.35 + Math.random() * 2.5,
           z: -0.15 + Math.random() * 1.1
         })
       });
+    } else if (!isHovered && faceYaw !== null) {
+      turning = turnSegmentedChainTowardYaw(this, dt, faceYaw, 3.6);
     }
 
-    const targetFactor = moving ? 1 : 0;
+    const activeMove = moving || turning || Boolean(this.isTurning);
+    const targetFactor = activeMove ? 1 : 0;
     this.speedFactor += (targetFactor - this.speedFactor) * Math.min(1, dt * 6);
 
     // 1. Update Cephalon (head) node + subtle idle glance
@@ -1081,7 +1277,7 @@ export class ArmadillidiumRig {
     }
 
     // 3. Metachronal Wave Gait across all 7 Pereonite leg pairs (14 IK legs)
-    if (moving) {
+    if (activeMove) {
       this.wavePhase += dt * 11.5 * Math.max(0.4, this.speedFactor);
     }
 
@@ -1096,7 +1292,7 @@ export class ArmadillidiumRig {
         const stretch = leg.plantedPos.distanceTo(ideal);
 
         const waveVal = Math.sin(this.wavePhase + (6 - pairIndex) * 0.88 + sideIdx * Math.PI * 0.6);
-        if (!leg.stepping && ((moving && waveVal > 0.62 && stretch > 0.02) || stretch > 0.08)) {
+        if (!leg.stepping && ((activeMove && waveVal > 0.62 && stretch > 0.02) || stretch > 0.08)) {
           leg.startStep(ideal);
         }
         leg.advance(dt, node.mesh);
@@ -1201,7 +1397,7 @@ function createLadybugElytraTexture() {
   return tex;
 }
 
-function createPlanarTopDomeGeometry(
+export function createPlanarTopDomeGeometry(
   radiusX,
   heightY,
   radiusZ,
@@ -1331,7 +1527,7 @@ export class CoccinellaRig {
     this.yaw = rotationY || 0;
     this.targetX = x;
     this.targetZ = z;
-    this.waitTimer = 1.4 + Math.random() * 2.5;
+    this.waitTimer = 0.5 + Math.random() * 1.0;
     this.stuckTimer = 0;
     this.phaseOffset = Math.random() * Math.PI * 2;
     this.speedFactor = 0;
@@ -1513,7 +1709,7 @@ export class CoccinellaRig {
     return false;
   }
 
-  update(dt, elapsed, isPaused, otherRigs = [], isHovered = false) {
+  update(dt, elapsed, isPaused, otherRigs = [], isHovered = false, faceYaw = null) {
     const paused = isPaused || isHovered;
     let moving = false;
 
@@ -1526,9 +1722,11 @@ export class CoccinellaRig {
           z: -0.15 + Math.random() * 1.1
         })
       });
+    } else if (isPaused && faceYaw !== null) {
+      turnTowardFaceYaw(this, dt, faceYaw, 4.4);
     }
 
-    const targetFactor = moving ? 1 : 0;
+    const targetFactor = moving || Boolean(this.isTurning) ? 1 : 0;
     this.speedFactor += (targetFactor - this.speedFactor) * Math.min(1, dt * 6);
 
     const gy = this.sampleGroundY(this.pos.x, this.pos.z);
@@ -1728,6 +1926,93 @@ function createSnailSkinTexture() {
   return tex;
 }
 
+function createGroveSnailShellTexture() {
+  const w = 512;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  // Sunny buttercup-yellow semi-glossy base
+  const vGrad = ctx.createLinearGradient(0, 0, 0, h);
+  vGrad.addColorStop(0.0, '#f2cf38');
+  vGrad.addColorStop(0.45, '#f6d84c');
+  vGrad.addColorStop(0.8, '#e8bc28');
+  vGrad.addColorStop(1.0, '#d8a61d');
+  ctx.fillStyle = vGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  const bodyEnd = w * 0.94;
+  // Crisp dark chocolate-brown spiral bands across visible upper & mid whorls (Cepaea nemoralis)
+  const bands = [
+    [h * 0.08, 22],
+    [h * 0.24, 28],
+    [h * 0.4, 24],
+    [h * 0.72, 26],
+    [h * 0.88, 20]
+  ];
+  ctx.fillStyle = '#24140a';
+  bands.forEach(([cy, bw]) => {
+    ctx.fillRect(10, cy - bw * 0.5, bodyEnd - 10, bw);
+  });
+
+  // Subtle pale sheen highlights & fine growth striae
+  ctx.strokeStyle = 'rgba(255, 250, 224, 0.22)';
+  ctx.lineWidth = 1.4;
+  for (let gx = 10; gx < bodyEnd; gx += 8) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx + 1.5, h);
+    ctx.stroke();
+  }
+
+  // Signature dark espresso-brown aperture lip (peristome) at u = 0.94 .. 1.0
+  const lipGrad = ctx.createLinearGradient(bodyEnd - 5, 0, w, 0);
+  lipGrad.addColorStop(0.0, 'rgba(43, 26, 16, 0)');
+  lipGrad.addColorStop(0.3, '#3b2213');
+  lipGrad.addColorStop(1.0, '#231309');
+  ctx.fillStyle = lipGrad;
+  ctx.fillRect(bodyEnd - 5, 0, w - (bodyEnd - 5), h);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+function createGroveSnailSkinTexture() {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  const g = ctx.createLinearGradient(0, 0, size, 0);
+  g.addColorStop(0.0, '#dfca8a');
+  g.addColorStop(0.25, '#bfa560');
+  g.addColorStop(0.5, '#968247');
+  g.addColorStop(0.75, '#bfa560');
+  g.addColorStop(1.0, '#dfca8a');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+
+  for (let i = 0; i < 160; i++) {
+    const px = Math.random() * size;
+    const py = Math.random() * size;
+    const r = 2 + Math.random() * 4;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(246, 232, 184, 0.34)' : 'rgba(92, 76, 38, 0.24)';
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createSnailShellGeometry() {
   const uSteps = 96;
   const vSteps = 22;
@@ -1792,22 +2077,24 @@ function createSnailShellGeometry() {
 }
 
 export class CornuRig {
-  constructor({ x, z, rotationY, sampleGroundY, walkZone, instanceId }) {
+  constructor({ x, z, rotationY, sampleGroundY, walkZone, instanceId, variant = 'cornu-aspersum' }) {
     this.sampleGroundY = sampleGroundY;
     this.walkZone = walkZone || null;
     this.instanceId = instanceId;
+    this.variant = variant;
+    this.isGrove = variant === 'cepaea-nemoralis';
     this.worldGroup = new THREE.Group();
     this.root = this.worldGroup;
 
-    this.shellTex = createSnailShellTexture();
-    this.skinTex = createSnailSkinTexture();
+    this.shellTex = this.isGrove ? createGroveSnailShellTexture() : createSnailShellTexture();
+    this.skinTex = this.isGrove ? createGroveSnailSkinTexture() : createSnailSkinTexture();
     this.geometriesToDispose = [];
 
     this.shellMat = new THREE.MeshPhysicalMaterial({
       map: this.shellTex,
-      roughness: 0.24,
-      clearcoat: 0.78,
-      clearcoatRoughness: 0.16,
+      roughness: this.isGrove ? 0.18 : 0.24,
+      clearcoat: this.isGrove ? 0.88 : 0.78,
+      clearcoatRoughness: this.isGrove ? 0.12 : 0.16,
       envMapIntensity: 0.72,
       side: THREE.DoubleSide
     });
@@ -1827,7 +2114,7 @@ export class CornuRig {
     this.yaw = rotationY || 0;
     this.targetX = x;
     this.targetZ = z;
-    this.waitTimer = 1.0 + Math.random() * 2.0;
+    this.waitTimer = 0.5 + Math.random() * 1.0;
     this.stuckTimer = 0;
     this.phaseOffset = Math.random() * Math.PI * 2;
     this.speedFactor = 0;
@@ -1886,7 +2173,7 @@ export class CornuRig {
     this.geometriesToDispose.push(plugGeo);
     const plugMesh = new THREE.Mesh(
       plugGeo,
-      new THREE.MeshStandardMaterial({ color: 0x4d4330, roughness: 0.65 })
+      new THREE.MeshStandardMaterial({ color: this.isGrove ? 0x3a2a1a : 0x4d4330, roughness: 0.65 })
     );
     plugMesh.position.set(apertureCenter.x, apertureCenter.y, apertureCenter.z - 0.035);
     plugMesh.scale.set(0.95, 0.92, 1.05);
@@ -1955,7 +2242,7 @@ export class CornuRig {
     return this.retractBlend > 0.6;
   }
 
-  update(dt, elapsed, isPaused, otherRigs = [], isHovered = false) {
+  update(dt, elapsed, isPaused, otherRigs = [], isHovered = false, faceYaw = null) {
     if (isHovered) {
       this.retractHoldTimer = 0.45;
     } else {
@@ -1974,9 +2261,11 @@ export class CornuRig {
           z: -0.25 + Math.random() * 1.3
         })
       });
+    } else if (isPaused && !wantRetract && this.retractBlend < 0.25 && faceYaw !== null) {
+      turnTowardFaceYaw(this, dt, faceYaw, 3.2);
     }
 
-    const targetFactor = moving ? 1 : 0;
+    const targetFactor = moving || Boolean(this.isTurning) ? 1 : 0;
     this.speedFactor += (targetFactor - this.speedFactor) * Math.min(1, dt * 5);
 
     const retractTarget = wantRetract ? 1 : 0;
@@ -2157,7 +2446,7 @@ export class PhidippusRig {
     this.yaw = rotationY || 0;
     this.targetX = x;
     this.targetZ = z;
-    this.waitTimer = 1.2 + Math.random() * 1.8;
+    this.waitTimer = 0.45 + Math.random() * 0.9;
     this.stuckTimer = 0;
     this.phaseOffset = Math.random() * Math.PI * 2;
     this.speedFactor = 0;
@@ -2337,7 +2626,7 @@ export class PhidippusRig {
     return false;
   }
 
-  update(dt, elapsed, isPaused, otherRigs = [], isHovered = false) {
+  update(dt, elapsed, isPaused, otherRigs = [], isHovered = false, faceYaw = null) {
     const paused = isPaused || isHovered;
     let moving = false;
 
@@ -2364,7 +2653,7 @@ export class PhidippusRig {
           .clone()
           .multiplyScalar(0.68)
           .add(new THREE.Vector3(0, 0.03, 0))
-          .applyMatrix4(this.bodyGroup.matrixWorld);
+          .applyMatrix4(this.bodyGroup.matrix);
         leg.plantedPos.copy(tuck);
         leg.currentFootPos.copy(tuck);
         leg.stepping = false;
@@ -2394,9 +2683,12 @@ export class PhidippusRig {
         if (this._tryStartHop()) return;
         this.hopCooldown = 2.0;
       }
+    } else if (isPaused && faceYaw !== null) {
+      turnTowardFaceYaw(this, dt, faceYaw, 5.0);
     }
 
-    const targetFactor = moving ? 1 : 0;
+    const activeMove = moving || Boolean(this.isTurning);
+    const targetFactor = activeMove ? 1 : 0;
     this.speedFactor += (targetFactor - this.speedFactor) * Math.min(1, dt * 8);
 
     const gy = this.sampleGroundY(this.pos.x, this.pos.z);
@@ -2455,7 +2747,7 @@ export class PhidippusRig {
         if (d > maxStretch) maxStretch = d;
       });
 
-      if (maxStretch > 0.028) {
+      if (maxStretch > (activeMove ? 0.024 : 0.036)) {
         this.activeTetrapod = nextGroup;
         this.gaitCooldown = 0.035;
         cand.forEach((idx) => this.legs[idx].startStep(ideals.get(idx)));
@@ -2465,6 +2757,7 @@ export class PhidippusRig {
     this.legs.forEach((leg) => leg.advance(dt, this.bodyGroup));
 
     if (a > 0.005) {
+      this.bodyGroup.updateMatrix();
       [0, 1].forEach((idx) => {
         const leg = this.legs[idx];
         const side = idx === 0 ? -1 : 1;
@@ -2472,7 +2765,7 @@ export class PhidippusRig {
           side * 0.21,
           0.24 + Math.sin(elapsed * 9.5 + idx * 1.3) * 0.035,
           0.27
-        ).applyMatrix4(this.bodyGroup.matrixWorld);
+        ).applyMatrix4(this.bodyGroup.matrix);
         leg.currentFootPos.lerpVectors(leg.plantedPos, raisedWorld, a);
         leg.solveAndApply(this.bodyGroup);
       });
@@ -2596,7 +2889,7 @@ export class HymenopusRig {
     this.yaw = rotationY || 0;
     this.targetX = x;
     this.targetZ = z;
-    this.waitTimer = 1.4 + Math.random() * 2.2;
+    this.waitTimer = 0.5 + Math.random() * 1.0;
     this.stuckTimer = 0;
     this.phaseOffset = Math.random() * Math.PI * 2;
     this.speedFactor = 0;
@@ -2765,23 +3058,26 @@ export class HymenopusRig {
     return false;
   }
 
-  update(dt, elapsed, isPaused, otherRigs = [], isHovered = false) {
+  update(dt, elapsed, isPaused, otherRigs = [], isHovered = false, faceYaw = null) {
     const paused = isPaused || isHovered;
     let moving = false;
 
     if (!paused) {
       moving = advanceWanderSteering(this, dt, otherRigs, {
-        yawRate: 2.6,
-        minAlign: 0.1,
-        walkSpeed: 0.115,
+        yawRate: 2.8,
+        minAlign: 0.22,
+        walkSpeed: 0.155,
         defaultTargetFn: () => ({
           x: -1.35 + Math.random() * 2.5,
           z: -0.2 + Math.random() * 1.2
         })
       });
+    } else if (isPaused && faceYaw !== null) {
+      turnTowardFaceYaw(this, dt, faceYaw, 3.8);
     }
 
-    const targetFactor = moving ? 1 : 0;
+    const activeMove = moving || Boolean(this.isTurning);
+    const targetFactor = activeMove ? 1 : 0;
     this.speedFactor += (targetFactor - this.speedFactor) * Math.min(1, dt * 6);
 
     const gy = this.sampleGroundY(this.pos.x, this.pos.z);
@@ -2854,7 +3150,7 @@ export class HymenopusRig {
         if (d > maxStretch) maxStretch = d;
       });
 
-      if (maxStretch > 0.032) {
+      if (maxStretch > (activeMove ? 0.024 : 0.042)) {
         this.activeDiag = nextDiag;
         this.gaitCooldown = 0.06;
         cand.forEach((idx) => this.legs[idx].startStep(ideals.get(idx)));
@@ -2875,6 +3171,13 @@ export function createArthropodRig(speciesMeta, opts) {
   const rigType = speciesMeta.rigType || '';
   const archetype = speciesMeta.fallbackArchetype || '';
 
+  const batch2Rig = createBatch2Rig(rigType, opts);
+  if (batch2Rig) {
+    return batch2Rig;
+  }
+  if (rigType === 'cepaea-nemoralis') {
+    return new CornuRig({ ...opts, variant: 'cepaea-nemoralis' });
+  }
   if (rigType === 'coccinella-septempunctata' || archetype === 'ladybug') {
     return new CoccinellaRig(opts);
   }

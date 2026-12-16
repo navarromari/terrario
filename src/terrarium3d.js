@@ -8,19 +8,34 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { createArthropodRig } from './arthropodRig.js';
+import { createArthropodRig, setRigDragPosition } from './arthropodRig.js';
 
-export const TANK_HALF_W = 4.2;
-export const TANK_H = 4.6;
-export const Z_BACK = -2.6;
-export const Z_FRONT = 2.4;
+export const TANK_HALF_W = 4.85;
+export const TANK_H = 4.85;
+export const Z_BACK = -2.75;
+export const Z_FRONT = 2.55;
+export const WATER_LEVEL_Y = 0.8;
+
+const POND_CX = -3.45;
+const POND_CZ = 2.08;
+const POND_RX = 1.65;
+const POND_RZ = 1.18;
+
+function samplePondRadial(x, z) {
+  const dx = x - POND_CX;
+  const dz = z - POND_CZ;
+  if (dx === 0 && dz === 0) return 0;
+  const ang = Math.atan2(dz / POND_RZ, dx / POND_RX);
+  const warp = 1 + 0.1 * Math.sin(ang * 2 + 0.9) + 0.07 * Math.cos(ang * 3 - 0.5);
+  return Math.hypot(dx / POND_RX, dz / POND_RZ) / warp;
+}
 
 // Organic ground moss drifts framing a curved diagonal bare-dirt corridor
 const MOSS_DRIFTS = [
-  [-2.58, 0.08, 1.72, 0.092, 1.38, 1.1], // Broad left mossy mound sweeping up under hollow stump
-  [-2.25, -1.48, 1.35, 0.095, 0.92, 2.7], // Back-left fern & stump terrace
-  [2.75, 0.48, 1.38, 0.082, 1.28, 4.3], // Right & front-right moss apron around rock cluster
-  [1.82, -1.62, 1.18, 0.085, 0.85, 6.1] // Back-right fern & rock terrace
+  [-2.95, 0.12, 1.95, 0.092, 1.48, 1.1], // Broad left mossy mound sweeping up under hollow stump
+  [-2.55, -1.58, 1.55, 0.095, 1.0, 2.7], // Back-left fern & stump terrace
+  [3.1, 0.5, 1.62, 0.082, 1.38, 4.3], // Right & front-right moss apron around rock cluster
+  [2.15, -1.72, 1.38, 0.085, 0.95, 6.1] // Back-right fern & rock terrace
 ];
 
 function corridorCenterX(z) {
@@ -66,7 +81,16 @@ export function sampleBaseGroundY(x, z) {
   const rightCounterpoint =
     Math.exp(-(((x - 2.35) / 1.3) ** 2 + ((z + 0.55) / 1.2) ** 2)) * 0.1;
 
-  return slopeY + sideSwell + micro + stumpMound + rightCounterpoint;
+  let y = slopeY + sideSwell + micro + stumpMound + rightCounterpoint;
+  const pondRadial = samplePondRadial(x, z);
+  const rimBerm = Math.exp(-(((pondRadial - 1.04) / 0.24) ** 2)) * 0.14;
+  y += rimBerm;
+  if (pondRadial < 1.1) {
+    const t = THREE.MathUtils.clamp(1 - pondRadial / 1.1, 0, 1);
+    const basin = t * t * (3 - 2 * t) * 0.62;
+    y = Math.max(0.42, y - basin);
+  }
+  return y;
 }
 
 function sampleMossLiftAt(x, z) {
@@ -93,7 +117,7 @@ function sampleMossLiftAt(x, z) {
     const lift = Math.max(0, (thickness + bump) * hEnv);
     if (lift > maxLift) maxLift = lift;
   }
-  return maxLift;
+  return maxLift * THREE.MathUtils.smoothstep(samplePondRadial(x, z), 0.92, 1.14);
 }
 
 export function sampleWalkableGroundY(x, z) {
@@ -225,7 +249,8 @@ function createSubstrateCrossSectionTextures(
     ctx.fillRect(px, pyDrainageTop, 2, height - pyDrainageTop);
 
     const nearEdge = t < 0.24 || t > 0.76;
-    ctx.fillStyle = nearEdge ? '#456e25' : '#573a22';
+    const submerged = groundY < WATER_LEVEL_Y + 0.04;
+    ctx.fillStyle = submerged ? '#4a3d2b' : nearEdge ? '#456e25' : '#573a22';
     ctx.fillRect(px, pyTop, 2, Math.max(2, pyRimBottom - pyTop));
   }
 
@@ -515,7 +540,8 @@ function createOrganicMossCarpetGeometry(cx, cz, rx, thickness, rz, seed = 0) {
       const hEnv = Math.sin((1 - radial) * Math.PI * 0.5);
       const bump = Math.max(0, (valueNoise2D((wx + seed) * 2.4, wz * 2.4) - 0.4) * 0.032);
       const featherEdge = radial > 0.88 ? -0.025 * ((radial - 0.88) / 0.12) : 0;
-      const wy = groundY + (thickness + bump) * hEnv + featherEdge;
+      const pondFade = THREE.MathUtils.smoothstep(samplePondRadial(wx, wz), 0.92, 1.14);
+      const wy = groundY + ((thickness + bump) * hEnv + featherEdge) * pondFade;
 
       positions.push(wx, wy, wz);
       uvs.push(wx * 0.7 + 3.0, wz * 0.7 + 3.0);
@@ -915,32 +941,53 @@ function buildTerrariumEnvironmentMap(renderer) {
 }
 
 export class TerrariumScene {
-  constructor(container, { onSelectSpecimen }) {
+  constructor(container, { onSelectSpecimen, onMoveSpecimen }) {
     this.container = container;
     this.onSelectSpecimen = onSelectSpecimen;
+    this.onMoveSpecimen = onMoveSpecimen || null;
 
     this.actors = new Map();
     this.selectedInstanceId = null;
+    this.selectedFaceYaw = null;
     this.hoveredInstanceId = null;
+    this.groundMesh = null;
+    this.dropRingMesh = null;
+    this.pressCandidate = null;
+    this.pressHoldTimer = null;
+    this.dragState = null;
+    this.liftOffsets = new Map();
+    this.fallingActors = new Map();
     this.dofEnabled = true;
     this.swayPlants = [];
+    this.waterShaderMat = null;
+    this.floatingPads = [];
+    this.waterZone = {
+      level: WATER_LEVEL_Y,
+      center: new THREE.Vector3(POND_CX, WATER_LEVEL_Y, POND_CZ),
+      isInWater: (x, z) => sampleBaseGroundY(x, z) < WATER_LEVEL_Y - 0.01
+    };
     this.reducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.defaultCameraPos = new THREE.Vector3();
-    this.defaultTarget = new THREE.Vector3(0, 2.08, 0.0);
+    this.defaultTarget = new THREE.Vector3(0, 2.02, 0.0);
     this.cameraTween = null;
     this.isTabHidden = typeof document !== 'undefined' ? document.hidden : false;
     this.rafId = null;
 
     // Tight elliptical obstacle colliders on the floor (refined automatically on Tripo GLB load)
     this.obstacles = [
-      { id: 'fittonia', cx: -3.05, cz: 1.98, rx: 0.52, rz: 0.48 },
-      { id: 'peperomia', cx: 2.95, cz: 1.98, rx: 0.52, rz: 0.48 },
-      { id: 'cork-arch', cx: -1.62, cz: -0.68, rx: 1.22, rz: 1.08 },
-      { id: 'rock-grotto', cx: 1.94, cz: -0.61, rx: 0.94, rz: 0.9 },
-      { id: 'center-driftwood', cx: -0.18, cz: -1.35, rx: 0.92, rz: 0.62 }
+      { id: 'left-pond', cx: POND_CX, cz: POND_CZ, rx: POND_RX + 0.22, rz: POND_RZ + 0.18 },
+      { id: 'left-bank-fern', cx: -3.78, cz: 0.42, rx: 0.34, rz: 0.32 },
+      { id: 'left-mushrooms', cx: -2.55, cz: 0.36, rx: 0.28, rz: 0.25 },
+      { id: 'fittonia', cx: -1.45, cz: 2.06, rx: 0.36, rz: 0.34 },
+      { id: 'peperomia', cx: 3.55, cz: 2.12, rx: 0.42, rz: 0.38 },
+      { id: 'right-fittonia', cx: 3.42, cz: 1.05, rx: 0.34, rz: 0.32 },
+      { id: 'right-branch', cx: 3.72, cz: 0.36, rx: 0.48, rz: 0.36 },
+      { id: 'cork-arch', cx: -1.62, cz: -0.68, rx: 0.92, rz: 0.82 },
+      { id: 'rock-grotto', cx: 1.94, cz: -0.61, rx: 0.86, rz: 0.78 },
+      { id: 'center-driftwood', cx: -0.43, cz: -1.53, rx: 0.58, rz: 0.42 }
     ];
 
     this.raycaster = new THREE.Raycaster();
@@ -956,8 +1003,28 @@ export class TerrariumScene {
     // Unified floor heightfield (humus + moss drifts); keep bugs flat & grounded without steep prop climbing
     this.sampleGroundY = (x, z) => sampleWalkableGroundY(x, z);
     this.walkZone = {
+      clearanceScore: (x, z) => {
+        let minClear = Math.min(
+          4.15 - Math.abs(x) + 1.0,
+          z - -1.35 + 1.0,
+          2.05 - z + 1.0
+        );
+        if (Math.abs(x) > 4.15 || z < -1.35 || z > 2.05) {
+          const wallPen = Math.max(Math.abs(x) - 4.15, -1.35 - z, z - 2.05, 0);
+          minClear = Math.min(minClear, 1.0 - wallPen);
+        }
+        for (let i = 0; i < this.obstacles.length; i++) {
+          const o = this.obstacles[i];
+          const ell = Math.hypot((x - o.cx) / o.rx, (z - o.cz) / o.rz);
+          if (ell < minClear) minClear = ell;
+        }
+        const pondClear = samplePondRadial(x, z) / 0.96;
+        if (pondClear < minClear) minClear = pondClear;
+        return minClear;
+      },
       isWalkable: (x, z) => {
-        if (Math.abs(x) > 3.35 || z < -1.15 || z > 1.82) return false;
+        if (Math.abs(x) > 4.15 || z < -1.35 || z > 2.05) return false;
+        if (sampleBaseGroundY(x, z) < WATER_LEVEL_Y + 0.01) return false;
         for (let i = 0; i < this.obstacles.length; i++) {
           const o = this.obstacles[i];
           if (Math.hypot((x - o.cx) / o.rx, (z - o.cz) / o.rz) < 1.0) return false;
@@ -965,15 +1032,21 @@ export class TerrariumScene {
         return true;
       },
       pickSafeTarget: (currX = 0, currZ = 0.65) => {
-        for (let attempt = 0; attempt < 36; attempt++) {
-          const tx = -3.05 + Math.random() * 6.1;
-          const tz = -0.95 + Math.random() * 2.6;
+        for (let attempt = 0; attempt < 44; attempt++) {
+          const tx = -3.85 + Math.random() * 7.7;
+          const tz = -1.12 + Math.random() * 2.94;
           if (!this.walkZone.isWalkable(tx, tz)) continue;
-          const mid1X = THREE.MathUtils.lerp(currX, tx, 0.35);
-          const mid1Z = THREE.MathUtils.lerp(currZ, tz, 0.35);
-          const mid2X = THREE.MathUtils.lerp(currX, tx, 0.7);
-          const mid2Z = THREE.MathUtils.lerp(currZ, tz, 0.7);
-          if (this.walkZone.isWalkable(mid1X, mid1Z) && this.walkZone.isWalkable(mid2X, mid2Z)) {
+          if (attempt < 28 && Math.hypot(tx - currX, tz - currZ) < 0.75) continue;
+          let lineClear = true;
+          for (const frac of [0.2, 0.45, 0.7, 0.9]) {
+            const mx = THREE.MathUtils.lerp(currX, tx, frac);
+            const mz = THREE.MathUtils.lerp(currZ, tz, frac);
+            if (!this.walkZone.isWalkable(mx, mz)) {
+              lineClear = false;
+              break;
+            }
+          }
+          if (lineClear) {
             return { x: tx, z: tz };
           }
         }
@@ -986,25 +1059,248 @@ export class TerrariumScene {
           const o = this.obstacles[i];
           const ox = x - o.cx;
           const oz = z - o.cz;
-          const ell = Math.hypot(ox / (o.rx + 0.36), oz / (o.rz + 0.36));
+          const ell = Math.hypot(ox / (o.rx + 0.26), oz / (o.rz + 0.26));
           if (ell < 1.0) {
             const d = Math.hypot(ox, oz) || 0.01;
-            const push = (1.0 - ell) * 1.35;
+            const push = (1.0 - ell) * 1.05;
             rx += (ox / d) * push;
             rz += (oz / d) * push;
           }
         }
-        if (x > 3.05) rx -= (x - 3.05) * 1.6;
-        if (x < -3.05) rx += (-3.05 - x) * 1.6;
-        if (z > 1.58) rz -= (z - 1.58) * 1.6;
-        if (z < -0.92) rz += (-0.92 - z) * 1.6;
+        if (x > 3.85) rx -= (x - 3.85) * 1.5;
+        if (x < -3.85) rx += (-3.85 - x) * 1.5;
+        if (z > 1.78) rz -= (z - 1.78) * 1.5;
+        if (z < -1.08) rz += (-1.08 - z) * 1.5;
         return { x: rx, z: rz };
+      },
+      findNearestWalkable: (x, z, fallbackX = 0, fallbackZ = 0.65) => {
+        const cx = THREE.MathUtils.clamp(x, -4.1, 4.1);
+        const cz = THREE.MathUtils.clamp(z, -1.32, 2.02);
+        if (this.walkZone.isWalkable(cx, cz)) {
+          return { x: cx, z: cz };
+        }
+        for (let r = 0.16; r <= 2.45; r += 0.16) {
+          for (let i = 0; i < 20; i++) {
+            const ang = (i / 20) * Math.PI * 2;
+            const tx = cx + Math.cos(ang) * r;
+            const tz = cz + Math.sin(ang) * r;
+            if (
+              Math.abs(tx) <= 4.1 &&
+              tz >= -1.32 &&
+              tz <= 2.02 &&
+              this.walkZone.isWalkable(tx, tz)
+            ) {
+              return { x: tx, z: tz };
+            }
+          }
+        }
+        return { x: fallbackX, z: fallbackZ };
+      }
+    };
+
+    this.airRaycaster = new THREE.Raycaster();
+    this.perchableProps = [];
+    this.airVolumes = [
+      {
+        id: 'cork-arch',
+        pad: 0.14,
+        box: new THREE.Box3(new THREE.Vector3(-2.6, 1.0, -1.65), new THREE.Vector3(-0.65, 2.55, 0.3))
+      },
+      {
+        id: 'rock-grotto',
+        pad: 0.14,
+        box: new THREE.Box3(new THREE.Vector3(0.75, 0.9, -1.35), new THREE.Vector3(2.75, 2.65, 0.5))
+      },
+      {
+        id: 'center-driftwood',
+        pad: 0.08,
+        box: new THREE.Box3(new THREE.Vector3(-1.25, 1.2, -1.95), new THREE.Vector3(0.95, 3.05, -0.45))
+      },
+      {
+        id: 'bromeliad',
+        pad: 0.12,
+        box: new THREE.Box3(new THREE.Vector3(-1.4, 2.0, -1.25), new THREE.Vector3(-0.45, 2.95, -0.35))
+      }
+    ];
+
+    const airNormalMat = new THREE.Matrix3();
+    this.airZone = {
+      isPointClear: (x, y, z, margin = 0.24) => {
+        if (Math.abs(x) > 3.95 || z < -1.75 || z > 1.85 || y > 4.05) return false;
+        const floorY = this.sampleGroundY(x, z);
+        if (y < floorY + 0.35) return false;
+        for (let i = 0; i < this.airVolumes.length; i++) {
+          const v = this.airVolumes[i];
+          const m = margin + (v.pad || 0);
+          if (
+            x >= v.box.min.x - m &&
+            x <= v.box.max.x + m &&
+            y >= v.box.min.y - m &&
+            y <= v.box.max.y + m &&
+            z >= v.box.min.z - m &&
+            z <= v.box.max.z + m
+          ) {
+            return false;
+          }
+        }
+        return true;
+      },
+      avoidancePush: (pos, margin = 0.36) => {
+        let px = 0;
+        let py = 0;
+        let pz = 0;
+        for (let i = 0; i < this.airVolumes.length; i++) {
+          const v = this.airVolumes[i];
+          const m = margin + (v.pad || 0);
+          const minX = v.box.min.x - m;
+          const maxX = v.box.max.x + m;
+          const minY = v.box.min.y - m;
+          const maxY = v.box.max.y + m;
+          const minZ = v.box.min.z - m;
+          const maxZ = v.box.max.z + m;
+          if (
+            pos.x > minX &&
+            pos.x < maxX &&
+            pos.y > minY &&
+            pos.y < maxY &&
+            pos.z > minZ &&
+            pos.z < maxZ
+          ) {
+            const dxMin = pos.x - minX;
+            const dxMax = maxX - pos.x;
+            const dyMax = maxY - pos.y;
+            const dzMin = pos.z - minZ;
+            const dzMax = maxZ - pos.z;
+            const minXPen = Math.min(dxMin, dxMax);
+            const minHoriz = Math.min(minXPen, dzMin, dzMax);
+            if (dyMax * 0.72 <= minHoriz) {
+              py += (dyMax / m) * 1.45;
+            } else if (dzMax <= minXPen && dzMax <= dzMin) {
+              pz += (dzMax / m) * 1.45;
+            } else if (minXPen <= dzMin) {
+              px += (dxMin < dxMax ? -1 : 1) * (minXPen / m) * 1.45;
+            } else {
+              pz += (pos.z < (minZ + maxZ) * 0.5 ? -0.6 : 1.0) * (Math.min(dzMin, dzMax) / m) * 1.4;
+            }
+          }
+        }
+        if (pos.x > 3.7) px -= (pos.x - 3.7) * 1.8;
+        if (pos.x < -3.7) px += (-3.7 - pos.x) * 1.8;
+        if (pos.z > 1.68) pz -= (pos.z - 1.68) * 1.8;
+        if (pos.z < -1.58) pz += (-1.58 - pos.z) * 1.8;
+        if (pos.y > 3.85) py -= (pos.y - 3.85) * 1.6;
+        return new THREE.Vector3(px, py, pz);
+      },
+      resolveAirPosition: (pos, margin = 0.22) => {
+        pos.x = THREE.MathUtils.clamp(pos.x, -3.9, 3.9);
+        pos.z = THREE.MathUtils.clamp(pos.z, -1.72, 1.82);
+        const floorY = this.sampleGroundY(pos.x, pos.z);
+        pos.y = THREE.MathUtils.clamp(pos.y, floorY + 0.38, 4.05);
+        for (let i = 0; i < this.airVolumes.length; i++) {
+          const v = this.airVolumes[i];
+          const m = margin + (v.pad || 0);
+          const minX = v.box.min.x - m;
+          const maxX = v.box.max.x + m;
+          const minY = v.box.min.y - m;
+          const maxY = v.box.max.y + m;
+          const minZ = v.box.min.z - m;
+          const maxZ = v.box.max.z + m;
+          if (
+            pos.x > minX &&
+            pos.x < maxX &&
+            pos.y > minY &&
+            pos.y < maxY &&
+            pos.z > minZ &&
+            pos.z < maxZ
+          ) {
+            const dx = pos.x - minX < maxX - pos.x ? -(pos.x - minX) : maxX - pos.x;
+            const dz = pos.z - minZ < maxZ - pos.z ? -(pos.z - minZ) : maxZ - pos.z;
+            const dy = maxY - pos.y;
+            if (dy * 0.72 <= Math.min(Math.abs(dx), Math.abs(dz)) && maxY <= 4.05) {
+              pos.y = maxY;
+            } else if (Math.abs(dx) < Math.abs(dz)) {
+              pos.x += dx;
+            } else {
+              pos.z += dz;
+            }
+          }
+        }
+      },
+      pickAirWaypoint: (currPos) => {
+        for (let attempt = 0; attempt < 40; attempt++) {
+          const tx = THREE.MathUtils.lerp(-3.75, 3.75, Math.random());
+          const tz = THREE.MathUtils.lerp(-1.6, 1.65, Math.random());
+          const gy = this.sampleGroundY(tx, tz);
+          const ty = THREE.MathUtils.clamp(
+            Math.max(gy + 1.05, THREE.MathUtils.lerp(2.3, 3.85, Math.random())),
+            2.3,
+            3.85
+          );
+          if (!this.airZone.isPointClear(tx, ty, tz, 0.28)) continue;
+          if (currPos) {
+            const m1x = THREE.MathUtils.lerp(currPos.x, tx, 0.35);
+            const m1y = THREE.MathUtils.lerp(currPos.y, ty, 0.35);
+            const m1z = THREE.MathUtils.lerp(currPos.z, tz, 0.35);
+            const m2x = THREE.MathUtils.lerp(currPos.x, tx, 0.7);
+            const m2y = THREE.MathUtils.lerp(currPos.y, ty, 0.7);
+            const m2z = THREE.MathUtils.lerp(currPos.z, tz, 0.7);
+            if (
+              !this.airZone.isPointClear(m1x, m1y, m1z, 0.24) ||
+              !this.airZone.isPointClear(m2x, m2y, m2z, 0.24)
+            ) {
+              continue;
+            }
+          }
+          return new THREE.Vector3(tx, ty, tz);
+        }
+        return new THREE.Vector3(0, 3.05, 0.55);
+      },
+      pickPerchSpot: () => {
+        if (this.perchableProps.length > 0 && Math.random() < 0.75) {
+          const propIdx = Math.floor(Math.random() * this.perchableProps.length);
+          const prop = this.perchableProps[propIdx];
+          const w = prop.box.max.x - prop.box.min.x;
+          const d = prop.box.max.z - prop.box.min.z;
+          const rayOrigin = new THREE.Vector3();
+          const rayDir = new THREE.Vector3(0, -1, 0);
+
+          for (let attempt = 0; attempt < 24; attempt++) {
+            const rx = prop.box.min.x + w * (0.15 + Math.random() * 0.7);
+            const rz = prop.box.min.z + d * (0.15 + Math.random() * 0.7);
+            if (Math.abs(rx) > 3.85 || rz < -1.75 || rz > 1.75) continue;
+
+            rayOrigin.set(rx, prop.box.max.y + 0.6, rz);
+            this.airRaycaster.set(rayOrigin, rayDir);
+            const hits = this.airRaycaster.intersectObjects(prop.meshes, false);
+            if (!hits.length) continue;
+
+            const topHit = hits[0];
+            if (topHit.point.y < 1.15 || topHit.point.y > 3.88) continue;
+            if (topHit.face) {
+              airNormalMat.getNormalMatrix(topHit.object.matrixWorld);
+              const worldN = topHit.face.normal.clone().applyMatrix3(airNormalMat).normalize();
+              if (worldN.y <= 0.52) continue;
+            }
+            return {
+              pos: new THREE.Vector3(topHit.point.x, topHit.point.y + 0.04, topHit.point.z),
+              isElevated: true,
+              propId: prop.id
+            };
+          }
+        }
+        const safe = this.walkZone.pickSafeTarget();
+        return {
+          pos: new THREE.Vector3(safe.x, this.sampleGroundY(safe.x, safe.z) + 0.045, safe.z),
+          isElevated: false,
+          propId: 'ground'
+        };
       }
     };
 
     this._initScene();
     this._initLightingAndAtmosphere();
     this._initTerrainAndCrossSection();
+    this._initWaterFeature();
     this._initGlassEnclosure();
     this._initBioactiveBackWall();
     this._initShellMossAndInteractiveFoliage();
@@ -1015,9 +1311,11 @@ export class TerrariumScene {
 
   _computeTightCameraDistance(aspect) {
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(34 * 0.5));
-    const vertDist = (TANK_H * 0.465) / tanHalf;
+    const vertDist = (TANK_H * 0.545) / tanHalf;
     const narrowMin = aspect < 1.3 ? (TANK_HALF_W * 0.85) / (tanHalf * aspect) : 0;
-    return Math.max(vertDist, narrowMin);
+    const maxWideDist = (TANK_HALF_W * 0.96) / (tanHalf * aspect);
+    const baseDist = Math.max(vertDist, narrowMin);
+    return aspect > 1.78 ? Math.min(baseDist, maxWideDist) : baseDist;
   }
 
   _initScene() {
@@ -1031,7 +1329,7 @@ export class TerrariumScene {
 
     this.camera = new THREE.PerspectiveCamera(34, aspect, 0.08, 45);
     const dist = this._computeTightCameraDistance(aspect);
-    this.defaultCameraPos.set(0, 2.38, Z_FRONT + dist);
+    this.defaultCameraPos.set(0, 2.52, Z_FRONT + dist);
     this.camera.position.copy(this.defaultCameraPos);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -1049,13 +1347,14 @@ export class TerrariumScene {
     this.controls.target.copy(this.defaultTarget);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
+    this.controls.enableRotate = false;
     this.controls.enablePan = false;
     this.controls.minDistance = 2.2;
-    this.controls.maxDistance = 10.8;
+    this.controls.maxDistance = Math.max(12.2, this.defaultCameraPos.distanceTo(this.defaultTarget) + 0.8);
     this.controls.minPolarAngle = Math.PI * 0.34;
     this.controls.maxPolarAngle = Math.PI * 0.505;
-    this.controls.minAzimuthAngle = -0.26;
-    this.controls.maxAzimuthAngle = 0.26;
+    this.controls.minAzimuthAngle = -0.21;
+    this.controls.maxAzimuthAngle = 0.21;
     this.controls.addEventListener('start', () => {
       this.cameraTween = null;
     });
@@ -1106,10 +1405,10 @@ export class TerrariumScene {
     sun.shadow.mapSize.height = 2048;
     sun.shadow.camera.near = 0.5;
     sun.shadow.camera.far = 16;
-    sun.shadow.camera.left = -4.6;
-    sun.shadow.camera.right = 4.6;
-    sun.shadow.camera.top = 4.6;
-    sun.shadow.camera.bottom = -4.6;
+    sun.shadow.camera.left = -5.5;
+    sun.shadow.camera.right = 5.5;
+    sun.shadow.camera.top = 5.5;
+    sun.shadow.camera.bottom = -5.5;
     sun.shadow.bias = -0.0002;
     sun.shadow.normalBias = 0.015;
     this.scene.add(sun);
@@ -1165,6 +1464,9 @@ export class TerrariumScene {
     const cHumusWarm = new THREE.Color(0x64442a);
     const cMossRich = new THREE.Color(0x4c7d2b);
     const cMossBright = new THREE.Color(0x6da139);
+    const cPondShallow = new THREE.Color(0x524634);
+    const cPondDeep = new THREE.Color(0x2b251c);
+    const cShoreWet = new THREE.Color(0x342315);
     const tmpColor = new THREE.Color();
     const zCenter = (Z_FRONT + Z_BACK) * 0.5;
 
@@ -1176,15 +1478,21 @@ export class TerrariumScene {
 
       const n = valueNoise2D(gx * 1.7 + 7.2, gz * 1.7 + 4.1);
       const distFromPath = Math.abs(gx - corridorCenterX(gz));
-      const mossMask = THREE.MathUtils.clamp(
-        (distFromPath - 1.05) / 1.1 + (n - 0.48) * 0.65,
-        0,
-        1
-      );
+      const dryMask = THREE.MathUtils.smoothstep(samplePondRadial(gx, gz), 0.9, 1.12);
+      const mossMask =
+        THREE.MathUtils.clamp((distFromPath - 1.05) / 1.1 + (n - 0.48) * 0.65, 0, 1) * dryMask;
       tmpColor
         .copy(cHumusDark)
         .lerp(cHumusWarm, n)
         .lerp(cMossRich.clone().lerp(cMossBright, n), mossMask * 0.92);
+
+      if (gy < WATER_LEVEL_Y) {
+        const depthT = THREE.MathUtils.clamp((WATER_LEVEL_Y - gy) / 0.34, 0, 1);
+        tmpColor.copy(cPondShallow).lerp(cPondDeep, depthT * 0.88 + (1 - n) * 0.12);
+      } else if (gy < WATER_LEVEL_Y + 0.12 && samplePondRadial(gx, gz) < 1.2) {
+        const wetT = 1 - THREE.MathUtils.clamp((gy - WATER_LEVEL_Y) / 0.12, 0, 1);
+        tmpColor.lerp(cShoreWet, wetT * 0.72);
+      }
 
       colors[i * 3] = tmpColor.r;
       colors[i * 3 + 1] = tmpColor.g;
@@ -1204,10 +1512,27 @@ export class TerrariumScene {
     const groundMesh = new THREE.Mesh(groundGeo, groundMat);
     groundMesh.receiveShadow = true;
     this.scene.add(groundMesh);
+    this.groundMesh = groundMesh;
+
+    const dropRingGeo = new THREE.RingGeometry(0.18, 0.25, 32);
+    dropRingGeo.rotateX(-Math.PI / 2);
+    this.dropRingMesh = new THREE.Mesh(
+      dropRingGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xf7f0c8,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    this.dropRingMesh.visible = false;
+    this.dropRingMesh.renderOrder = 5;
+    this.scene.add(this.dropRingMesh);
 
     // Front & Side Substrate Cutaways extending cleanly below viewport bottom with roots strictly beneath Fittonia & Peperomia
-    const MIN_CUTAWAY_Y = -0.85;
-    const MAX_CUTAWAY_H = 2.35;
+    const MIN_CUTAWAY_Y = -1.15;
+    const MAX_CUTAWAY_H = 2.65;
     const widthNorm = (wx) => (wx + TANK_HALF_W - 0.02) / widthSpan;
     const frontCutGeo = this._buildProfileStripGeometry(100, MIN_CUTAWAY_Y, MAX_CUTAWAY_H, (t) => {
       const x = THREE.MathUtils.lerp(-TANK_HALF_W + 0.02, TANK_HALF_W - 0.02, t);
@@ -1217,7 +1542,7 @@ export class TerrariumScene {
       MIN_CUTAWAY_Y,
       MAX_CUTAWAY_H,
       (t) => sampleBaseGroundY(THREE.MathUtils.lerp(-TANK_HALF_W + 0.02, TANK_HALF_W - 0.02, t), Z_FRONT - 0.02),
-      [widthNorm(-3.05), widthNorm(2.95)]
+      [widthNorm(-1.45), widthNorm(3.55)]
     );
     const frontCutMesh = new THREE.Mesh(
       frontCutGeo,
@@ -1306,13 +1631,266 @@ export class TerrariumScene {
     return geo;
   }
 
+  _initWaterFeature() {
+    // 1. Animated GLSL Water Surface (masked organically to the carved front-left basin)
+    const minX = -TANK_HALF_W + 0.02;
+    const maxX = -1.42;
+    const minZ = 0.62;
+    const maxZ = Z_FRONT - 0.02;
+    const waterW = maxX - minX;
+    const waterD = maxZ - minZ;
+    const waterCX = (minX + maxX) * 0.5;
+    const waterCZ = (minZ + maxZ) * 0.5;
+
+    const waterGeo = new THREE.PlaneGeometry(waterW, waterD, 56, 44);
+    waterGeo.rotateX(-Math.PI / 2);
+    const wPos = waterGeo.attributes.position;
+    const depths = new Float32Array(wPos.count);
+    for (let i = 0; i < wPos.count; i++) {
+      const wx = waterCX + wPos.getX(i);
+      const wz = waterCZ + wPos.getZ(i);
+      const radial = samplePondRadial(wx, wz);
+      depths[i] = radial < 1.08 ? WATER_LEVEL_Y - sampleBaseGroundY(wx, wz) : -0.15;
+    }
+    waterGeo.setAttribute('aDepth', new THREE.BufferAttribute(depths, 1));
+
+    this.waterShaderMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: { value: 0 }
+      },
+      vertexShader: `
+        attribute float aDepth;
+        varying float vDepth;
+        varying vec3 vWorldPos;
+        uniform float uTime;
+
+        void main() {
+          vDepth = aDepth;
+          vec3 p = position;
+          vec4 worldPos = modelMatrix * vec4(p, 1.0);
+          float ripple = sin(worldPos.x * 5.2 + uTime * 1.45) * cos(worldPos.z * 5.8 - uTime * 1.2);
+          p.y += ripple * 0.004 * smoothstep(0.0, 0.14, aDepth);
+          worldPos = modelMatrix * vec4(p, 1.0);
+          vWorldPos = worldPos.xyz;
+          gl_Position = projectionMatrix * viewMatrix * worldPos;
+        }
+      `,
+      fragmentShader: `
+        varying float vDepth;
+        varying vec3 vWorldPos;
+        uniform float uTime;
+
+        void main() {
+          if (vDepth <= -0.004) discard;
+          float d = max(0.0, vDepth);
+
+          float r1 = sin(vWorldPos.x * 7.5 + vWorldPos.z * 4.2 + uTime * 1.65);
+          float r2 = cos(vWorldPos.z * 8.4 - vWorldPos.x * 5.1 - uTime * 1.35);
+          vec3 rippleN = normalize(vec3((r1 - r2) * 0.055, 1.0, (r1 + r2) * 0.055));
+          vec3 lightDir = normalize(vec3(0.28, 0.9, 0.36));
+          float spec = pow(max(0.0, dot(rippleN, lightDir)), 44.0) * 0.55;
+
+          float caustic = smoothstep(0.55, 0.98, 0.5 + 0.5 * sin(vWorldPos.x * 9.5 + uTime * 1.1) * cos(vWorldPos.z * 9.0 - uTime * 0.95));
+          vec3 shallowCol = vec3(0.55, 0.85, 0.79);
+          vec3 deepCol = vec3(0.15, 0.45, 0.42);
+          vec3 col = mix(shallowCol, deepCol, smoothstep(0.02, 0.32, d));
+          col += vec3(0.14, 0.2, 0.18) * caustic * smoothstep(0.02, 0.16, d) * (1.0 - smoothstep(0.2, 0.42, d));
+          float shore = smoothstep(0.055, 0.002, d) * 0.36;
+          col += vec3(0.88, 0.97, 0.94) * (shore + spec);
+
+          float alpha = clamp(0.2 + smoothstep(0.0, 0.32, d) * 0.36 + spec * 0.38 + shore * 0.3, 0.16, 0.6);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+
+    const waterMesh = new THREE.Mesh(waterGeo, this.waterShaderMat);
+    waterMesh.position.set(waterCX, WATER_LEVEL_Y, waterCZ);
+    waterMesh.renderOrder = 2;
+    this.scene.add(waterMesh);
+
+    // 2. Front-Glass & Left-Glass Water Cross-Section Cutaways + Bright Meniscus Edge
+    const waterCutMat = new THREE.MeshBasicMaterial({
+      color: 0x4ca99e,
+      transparent: true,
+      opacity: 0.36,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const meniscusMat = new THREE.MeshBasicMaterial({
+      color: 0xcaf3ec,
+      transparent: true,
+      opacity: 0.74,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+
+    const addWaterCutawayStrip = (cols, pointAtT) => {
+      const fillPos = [];
+      const fillIdx = [];
+      const menPos = [];
+      const menIdx = [];
+
+      for (let i = 0; i <= cols; i++) {
+        const t = i / cols;
+        const p = pointAtT(t);
+        const bedY = Math.min(WATER_LEVEL_Y, sampleBaseGroundY(p.x, p.z));
+        const hasWater = samplePondRadial(p.x, p.z) < 1.05 && WATER_LEVEL_Y - bedY > 0.006;
+        const topY = hasWater ? WATER_LEVEL_Y : bedY;
+        const botY = bedY;
+
+        fillPos.push(p.x, botY, p.z);
+        fillPos.push(p.x, topY, p.z);
+
+        const menBot = hasWater ? Math.max(botY, WATER_LEVEL_Y - 0.018) : topY;
+        menPos.push(p.x, menBot, p.z);
+        menPos.push(p.x, topY, p.z);
+      }
+
+      for (let i = 0; i < cols; i++) {
+        const a = i * 2;
+        fillIdx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        menIdx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      }
+
+      const fillGeo = new THREE.BufferGeometry();
+      fillGeo.setAttribute('position', new THREE.Float32BufferAttribute(fillPos, 3));
+      fillGeo.setIndex(fillIdx);
+      const fillMesh = new THREE.Mesh(fillGeo, waterCutMat);
+      fillMesh.renderOrder = 3;
+      this.scene.add(fillMesh);
+
+      const menGeo = new THREE.BufferGeometry();
+      menGeo.setAttribute('position', new THREE.Float32BufferAttribute(menPos, 3));
+      menGeo.setIndex(menIdx);
+      const menMesh = new THREE.Mesh(menGeo, meniscusMat);
+      menMesh.renderOrder = 4;
+      this.scene.add(menMesh);
+    };
+
+    addWaterCutawayStrip(48, (t) => ({
+      x: THREE.MathUtils.lerp(-TANK_HALF_W + 0.02, -1.52, t),
+      z: Z_FRONT - 0.015
+    }));
+    addWaterCutawayStrip(36, (t) => ({
+      x: -TANK_HALF_W + 0.015,
+      z: THREE.MathUtils.lerp(0.75, Z_FRONT - 0.02, t)
+    }));
+
+    // 3. Submerged Wet River Pebbles across the Basin Floor
+    const pebbleMats = [
+      new THREE.MeshStandardMaterial({ color: 0x7b7263, roughness: 0.28, metalness: 0.04 }),
+      new THREE.MeshStandardMaterial({ color: 0x9b896f, roughness: 0.3, metalness: 0.03 }),
+      new THREE.MeshStandardMaterial({ color: 0x525357, roughness: 0.26, metalness: 0.06 })
+    ];
+    let placedSubPebbles = 0;
+    for (let i = 0; i < 60 && placedSubPebbles < 18; i++) {
+      const ang = i * 2.39996;
+      const frac = Math.sqrt(((i + 0.5) % 24) / 24) * 0.82;
+      const px = THREE.MathUtils.clamp(POND_CX + Math.cos(ang) * POND_RX * frac * 0.9, -4.65, -1.78);
+      const pz = THREE.MathUtils.clamp(POND_CZ + Math.sin(ang) * POND_RZ * frac * 0.85, 0.94, 2.42);
+      const bedY = sampleBaseGroundY(px, pz);
+      if (bedY >= WATER_LEVEL_Y - 0.04) continue;
+      const r = 0.052 + (i % 4) * 0.016;
+      const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), pebbleMats[i % 3]);
+      stone.scale.set(1.38, 0.44, 1.08);
+      stone.position.set(px, bedY + r * 0.14, pz);
+      stone.rotation.set((i % 3) * 0.08, i * 1.15, ((i + 1) % 3) * 0.06);
+      stone.receiveShadow = true;
+      this.scene.add(stone);
+      placedSubPebbles++;
+    }
+
+    // 4. Smooth Moss-Tinted Shoreline Stones framing the Landward Bank
+    const shoreStoneMat = new THREE.MeshStandardMaterial({ color: 0x6f7361, roughness: 0.64 });
+    [
+      [-3.82, 0.92, 0.145],
+      [-3.26, 0.86, 0.16],
+      [-2.68, 0.96, 0.135],
+      [-2.2, 1.24, 0.155],
+      [-1.9, 1.62, 0.125],
+      [-1.8, 2.02, 0.14],
+      [-1.92, 2.38, 0.135]
+    ].forEach(([sx, sz, sr], idx) => {
+      const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(sr, 1), shoreStoneMat);
+      stone.scale.set(1.36, 0.56, 1.06);
+      stone.position.set(sx, sampleWalkableGroundY(sx, sz) + sr * 0.1, sz);
+      stone.rotation.set((idx % 2) * 0.1, idx * 0.95, 0.06);
+      stone.castShadow = true;
+      stone.receiveShadow = true;
+      this.scene.add(stone);
+    });
+
+    // 5. Submerged Dwarf Hairgrass Tufts (soft underwater sway)
+    const aquaticMat = new THREE.MeshStandardMaterial({
+      color: 0x3ea84b,
+      emissive: 0x164a1a,
+      emissiveIntensity: 0.65,
+      roughness: 0.34,
+      side: THREE.DoubleSide
+    });
+    const aqBladeGeo = createCurledOakLeafGeometry(0.18, 0.02);
+    [
+      [-3.22, 1.88],
+      [-2.74, 1.7]
+    ].forEach(([tx, tz], tIdx) => {
+      const tuft = new THREE.Group();
+      const bedY = sampleBaseGroundY(tx, tz);
+      tuft.position.set(tx, bedY - 0.01, tz);
+      for (let b = 0; b < 12; b++) {
+        const blade = new THREE.Mesh(aqBladeGeo, aquaticMat);
+        const yaw = (b * Math.PI * 2) / 12 + tIdx * 0.4;
+        blade.rotation.set(-1.05 - (b % 3) * 0.1, yaw, (b % 2 === 0 ? 1 : -1) * 0.16);
+        blade.scale.setScalar(0.8 + (b % 3) * 0.18);
+        tuft.add(blade);
+      }
+      this.scene.add(tuft);
+      this.swayPlants.push({ group: tuft, phase: tx * 1.9 + tz, amp: 0.045 });
+    });
+
+    // 6. Miniature Floating Water-Clover / Lily Pads gently bobbing on the Surface
+    const padMat = new THREE.MeshStandardMaterial({
+      color: 0x459934,
+      emissive: 0x102d0b,
+      emissiveIntensity: 0.35,
+      roughness: 0.24,
+      side: THREE.DoubleSide
+    });
+    [
+      [-3.38, 1.86, 0.12, 0.6],
+      [-2.72, 2.02, 0.095, 2.1],
+      [-3.05, 1.48, 0.108, -1.2]
+    ].forEach(([px, pz, pr, yaw], idx) => {
+      const padShape = new THREE.Shape();
+      padShape.moveTo(0, 0);
+      padShape.absarc(0, 0, pr, 0.24, Math.PI * 2 - 0.24, false);
+      padShape.lineTo(0, 0);
+      const padGeo = new THREE.ShapeGeometry(padShape, 18);
+      padGeo.rotateX(-Math.PI / 2);
+      const padMesh = new THREE.Mesh(padGeo, padMat);
+      padMesh.position.set(px, WATER_LEVEL_Y + 0.008, pz);
+      padMesh.rotation.y = yaw;
+      padMesh.receiveShadow = true;
+      this.scene.add(padMesh);
+      this.floatingPads.push({
+        mesh: padMesh,
+        baseY: WATER_LEVEL_Y + 0.008,
+        baseYaw: yaw,
+        phase: idx * 2.1
+      });
+    });
+  }
+
   _initGlassEnclosure() {
     const backTex = createStudioBackdropTexture();
     const backWall = new THREE.Mesh(
-      new THREE.PlaneGeometry(TANK_HALF_W * 2, TANK_H + 1.5),
+      new THREE.PlaneGeometry(TANK_HALF_W * 2 + 1.2, TANK_H + 3.2),
       new THREE.MeshBasicMaterial({ map: backTex })
     );
-    backWall.position.set(0, (TANK_H + 1.5) * 0.5, Z_BACK - 0.02);
+    backWall.position.set(0, (TANK_H + 3.2) * 0.5, Z_BACK - 0.02);
     this.scene.add(backWall);
 
     const sideMistTex = createSideGlassMistTexture();
@@ -1477,9 +2055,9 @@ export class TerrariumScene {
     backBarkWall.receiveShadow = true;
     this.scene.add(backBarkWall);
 
-    // 2. Left Wraparound Cork-Bark Wall (z: Z_BACK + 0.04 .. +1.55, stepping ~3.85 down to ~1.42)
+    // 2. Left Wraparound Cork-Bark Wall (z: Z_BACK + 0.04 .. +0.88, stepping down onto the bank behind the pond)
     const leftZStart = Z_BACK + 0.04;
-    const leftZEnd = 1.55;
+    const leftZEnd = 0.88;
     const leftSpan = leftZEnd - leftZStart;
     const leftTopY = (wz) => {
       const backFrac = THREE.MathUtils.clamp((leftZEnd - wz) / leftSpan, 0, 1);
@@ -1673,6 +2251,39 @@ export class TerrariumScene {
       leaf.castShadow = true;
       this.scene.add(leaf);
     }
+
+    // Two trailing creeping fig sprigs along the right cork-bark wall
+    [
+      [
+        [-1.44, 1.58],
+        [-1.38, 2.08],
+        [-1.32, 2.52]
+      ],
+      [
+        [-0.24, 1.38],
+        [-0.18, 1.78],
+        [-0.14, 2.15]
+      ]
+    ].forEach((pts, rIdx) => {
+      const curve = new THREE.CatmullRomCurve3(
+        pts.map(([vz, vy]) => new THREE.Vector3(rightWallXAt(vy, vz) - 0.02, vy, vz))
+      );
+      const stem = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.01, 5, false), vineStemMat);
+      stem.castShadow = true;
+      this.scene.add(stem);
+      for (let s = 0; s < 9; s++) {
+        const pt = curve.getPoint(s / 8);
+        const leaf = new THREE.Mesh(ficusLeafGeo, ficusLeafMat);
+        const side = s % 2 === 0 ? 1 : -1;
+        const ly = pt.y + (Math.random() - 0.5) * 0.03;
+        const lz = pt.z + side * 0.032;
+        leaf.position.set(rightWallXAt(ly, lz) - 0.03, ly, lz);
+        leaf.rotation.set(0.14 * rIdx, -Math.PI * 0.5 + side * 0.35, -0.22);
+        leaf.scale.setScalar(0.82 + (s % 3) * 0.14);
+        leaf.castShadow = true;
+        this.scene.add(leaf);
+      }
+    });
   }
 
   _initShellMossAndInteractiveFoliage() {
@@ -1694,7 +2305,7 @@ export class TerrariumScene {
     const dummy = new THREE.Object3D();
 
     // 2. Interactive Bug-Bending Moss & Clover Blades (THREE.InstancedMesh + GLSL)
-    const bladeCount = 780;
+    const bladeCount = 920;
     const bladeGeo = new THREE.PlaneGeometry(0.036, 0.18, 1, 4);
     bladeGeo.translate(0, 0.09, 0);
     // Taper top vertices gently to a soft sprout point
@@ -1756,9 +2367,10 @@ export class TerrariumScene {
 
     const blades = new THREE.InstancedMesh(bladeGeo, this.bladeShaderMat, bladeCount);
     let placedBlades = 0;
-    for (let attempt = 0; attempt < 2600 && placedBlades < bladeCount; attempt++) {
-      const bx = (Math.random() - 0.5) * 7.8;
-      const bz = -2.2 + Math.random() * 4.3;
+    for (let attempt = 0; attempt < 2800 && placedBlades < bladeCount; attempt++) {
+      const bx = (Math.random() - 0.5) * (TANK_HALF_W * 2 - 0.55);
+      const bz = Z_BACK + 0.35 + Math.random() * (Z_FRONT - Z_BACK - 0.65);
+      if (sampleBaseGroundY(bx, bz) < WATER_LEVEL_Y + 0.045) continue;
       // Keep grass tufts clustered over moss mounds & corners, clearing the curved bare-dirt corridor and hardscape
       const distFromPath = Math.abs(bx - corridorCenterX(bz));
       if (distFromPath < 1.02 && bz > -1.35) continue;
@@ -1942,10 +2554,124 @@ export class TerrariumScene {
       this.swayPlants.push({ group: g, phase: px * 1.4, amp: 0.018 });
     };
 
-    // Low broad-leaf plants strictly in front corners above cutaway roots + right-rear understory rosette
-    buildRosette(-3.05, 1.98, fittoniaLeafGeo, fittoniaMat, 11, 1.22);
-    buildRosette(2.95, 1.98, pepLeafGeo, peperomiaMat, 11, 1.22);
-    buildRosette(3.18, -0.95, pepLeafGeo, heartFernMat, 7, 0.98);
+    // Low broad-leaf plants strictly in front corners above cutaway roots + damp-bank & right-meadow accents
+    buildRosette(-1.45, 2.06, fittoniaLeafGeo, fittoniaMat, 11, 1.08);
+    buildRosette(3.55, 2.12, pepLeafGeo, peperomiaMat, 11, 1.22);
+    buildRosette(3.75, -1.05, pepLeafGeo, heartFernMat, 7, 0.98);
+    buildRosette(-3.78, 0.42, heartLeafGeo, heartFernMat, 8, 0.92);
+    buildRosette(3.42, 1.05, fittoniaLeafGeo, fittoniaMat, 7, 0.85);
+
+    // 5-Cap Woodland Mycena Mushroom Cluster on the Damp Mossy Bank behind the Pool
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0xf4ead3, roughness: 0.58 });
+    const capMat = new THREE.MeshStandardMaterial({
+      color: 0xe6c38d,
+      emissive: 0x3b240c,
+      emissiveIntensity: 0.22,
+      roughness: 0.42
+    });
+    const gillMat = new THREE.MeshStandardMaterial({ color: 0xdfd0b4, roughness: 0.7 });
+    [
+      [-2.55, 0.36, 0.22, 0.082, 0.06, -0.03],
+      [-2.68, 0.42, 0.16, 0.064, -0.05, 0.04],
+      [-2.43, 0.41, 0.14, 0.056, 0.05, 0.03],
+      [-2.62, 0.26, 0.12, 0.05, -0.03, -0.04],
+      [-2.47, 0.29, 0.1, 0.044, 0.04, -0.02]
+    ].forEach(([mx, mz, h, capR, leanX, leanZ]) => {
+      const mGroup = new THREE.Group();
+      const baseY = sampleWalkableGroundY(mx, mz) - 0.008;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(leanX * 0.45, h * 0.55, leanZ * 0.45),
+        new THREE.Vector3(leanX, h, leanZ)
+      ]);
+      const stem = new THREE.Mesh(new THREE.TubeGeometry(curve, 8, capR * 0.16, 6, false), stemMat);
+      stem.castShadow = true;
+      mGroup.add(stem);
+
+      const cap = new THREE.Mesh(
+        new THREE.SphereGeometry(capR, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.56),
+        capMat
+      );
+      cap.scale.set(1.0, 0.72, 1.0);
+      cap.position.set(leanX, h - capR * 0.1, leanZ);
+      cap.castShadow = true;
+      cap.receiveShadow = true;
+      mGroup.add(cap);
+
+      const gills = new THREE.Mesh(
+        new THREE.CylinderGeometry(capR * 0.92, capR * 0.24, 0.014, 12),
+        gillMat
+      );
+      gills.position.set(leanX, h - capR * 0.12, leanZ);
+      mGroup.add(gills);
+
+      mGroup.position.set(mx, baseY, mz);
+      this.scene.add(mGroup);
+    });
+
+    // Weathered Right-Side Mossy Fallen Branch with Cream-Ochre Shelf Fungi (perchable!)
+    const rightBranchGroup = new THREE.Group();
+    const rightMeshes = [];
+    const branchBarkMat = new THREE.MeshStandardMaterial({ color: 0x5c422c, roughness: 0.86 });
+    const branchEndY = sampleWalkableGroundY(3.38, 0.54) - 0.01;
+    const branchCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(4.52, 1.56, 0.06),
+      new THREE.Vector3(4.06, 1.24, 0.26),
+      new THREE.Vector3(3.68, branchEndY + 0.08, 0.42),
+      new THREE.Vector3(3.38, branchEndY, 0.54)
+    ]);
+    const mainLimb = new THREE.Mesh(new THREE.TubeGeometry(branchCurve, 16, 0.095, 8, false), branchBarkMat);
+    mainLimb.castShadow = true;
+    mainLimb.receiveShadow = true;
+    rightBranchGroup.add(mainLimb);
+    rightMeshes.push(mainLimb);
+
+    const forkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(3.96, 1.18, 0.3),
+      new THREE.Vector3(3.78, 1.38, 0.08),
+      new THREE.Vector3(3.64, 1.54, -0.05)
+    ]);
+    const forkLimb = new THREE.Mesh(new THREE.TubeGeometry(forkCurve, 10, 0.046, 7, false), branchBarkMat);
+    forkLimb.castShadow = true;
+    forkLimb.receiveShadow = true;
+    rightBranchGroup.add(forkLimb);
+    rightMeshes.push(forkLimb);
+
+    const branchMossMat = new THREE.MeshStandardMaterial({ color: 0x4b7d28, roughness: 0.92 });
+    [0.28, 0.55].forEach((t, mIdx) => {
+      const pt = branchCurve.getPoint(t);
+      const tuft = new THREE.Mesh(new THREE.DodecahedronGeometry(0.085 - mIdx * 0.015, 1), branchMossMat);
+      tuft.scale.set(1.5, 0.48, 1.15);
+      tuft.position.set(pt.x, pt.y + 0.078, pt.z);
+      tuft.castShadow = true;
+      rightBranchGroup.add(tuft);
+    });
+
+    const shelfMat = new THREE.MeshStandardMaterial({ color: 0xe6d4b2, roughness: 0.58 });
+    [
+      [4.24, 1.38, 0.2, 0.072, -0.5],
+      [4.12, 1.29, 0.28, 0.058, -0.35],
+      [3.88, 1.13, 0.38, 0.064, -0.45],
+      [3.82, 1.07, 0.42, 0.048, -0.25]
+    ].forEach(([fx, fy, fz, fr, yaw]) => {
+      const shelf = new THREE.Mesh(
+        new THREE.CylinderGeometry(fr, fr * 0.72, 0.022, 12, 1, false, 0, Math.PI * 1.15),
+        shelfMat
+      );
+      shelf.position.set(fx, fy, fz + 0.045);
+      shelf.rotation.y = yaw;
+      shelf.castShadow = true;
+      shelf.receiveShadow = true;
+      rightBranchGroup.add(shelf);
+    });
+
+    this.scene.add(rightBranchGroup);
+    rightBranchGroup.updateMatrixWorld(true);
+    this.perchableProps.push({
+      id: 'right-branch',
+      box: new THREE.Box3().setFromObject(rightBranchGroup),
+      meshes: rightMeshes
+    });
 
     // Gracefully Arching Vivarium Ferns framing back corners behind the hollow stump and rock cluster
     const buildBackFern = (fx, fz, scale = 1, frondCount = 9) => {
@@ -1987,15 +2713,21 @@ export class TerrariumScene {
         cluster.add(frond);
       }
       this.scene.add(cluster);
+      cluster.updateMatrixWorld(true);
+      this.airVolumes.push({
+        id: `fern-${fx.toFixed(1)}`,
+        box: new THREE.Box3().setFromObject(cluster),
+        pad: 0.08
+      });
       this.swayPlants.push({ group: cluster, phase: fx + fz, amp: 0.018 });
     };
 
     // Back-left framing ferns behind stump
-    buildBackFern(-2.78, -1.78, 1.52, 9);
-    buildBackFern(-3.18, -1.05, 0.92, 7);
-    buildBackFern(-0.68, -1.32, 0.62, 6);
+    buildBackFern(-3.25, -1.92, 1.52, 9);
+    buildBackFern(-3.65, -1.12, 0.92, 7);
+    buildBackFern(-0.68, -1.42, 0.62, 6);
     // Back-right framing fern behind rock cluster
-    buildBackFern(2.82, -1.62, 1.46, 9);
+    buildBackFern(3.3, -1.78, 1.46, 9);
   }
 
   _loadTripoProps() {
@@ -2014,7 +2746,9 @@ export class TerrariumScene {
         rotY: -0.38, // Turned ~22 deg inward toward center-right so dark hollow cave catches light
         rotZ: 0,
         sinkY: 0.14,
-        groundObstacleId: 'cork-arch'
+        groundObstacleId: 'cork-arch',
+        obstacleScale: 0.38,
+        obstaclePad: 0.16
       },
       {
         url: '/props/mossy-sandstone-grotto.glb',
@@ -2030,7 +2764,7 @@ export class TerrariumScene {
         obstacleOffsetX: 0.22,
         obstacleOffsetZ: -0.16,
         obstacleScale: 0.34,
-        obstaclePad: 0.2
+        obstaclePad: 0.16
       },
       {
         url: '/props/draped-driftwood-root.glb',
@@ -2042,7 +2776,11 @@ export class TerrariumScene {
         rotY: 0.88, // Single clean driftwood limb sweeping diagonally upward toward upper-center
         rotZ: -0.24,
         sinkY: 0.14,
-        groundObstacleId: 'center-driftwood'
+        groundObstacleId: 'center-driftwood',
+        obstacleOffsetX: -0.25,
+        obstacleOffsetZ: -0.18,
+        obstacleScale: 0.26,
+        obstaclePad: 0.14
       },
       {
         // Single bromeliad nestled prominently inside the V-joint where driftwood meets top-right shoulder of the stump
@@ -2098,8 +2836,29 @@ export class TerrariumScene {
           root.updateMatrixWorld(true);
           this.scene.add(root);
 
+          const meshes = [];
+          root.traverse((c) => {
+            if (c.isMesh) meshes.push(c);
+          });
+          const worldBox = new THREE.Box3().setFromObject(root);
+          const propId = cfg.groundObstacleId || 'bromeliad';
+          const airEntry = {
+            id: propId,
+            box: worldBox.clone(),
+            pad: propId === 'center-driftwood' ? 0.08 : 0.14
+          };
+          const aIdx = this.airVolumes.findIndex((v) => v.id === propId);
+          if (aIdx >= 0) this.airVolumes[aIdx] = airEntry;
+          else this.airVolumes.push(airEntry);
+
+          if (meshes.length) {
+            const pEntry = { id: propId, box: worldBox.clone(), meshes };
+            const pIdx = this.perchableProps.findIndex((p) => p.id === propId);
+            if (pIdx >= 0) this.perchableProps[pIdx] = pEntry;
+            else this.perchableProps.push(pEntry);
+          }
+
           if (cfg.groundObstacleId) {
-            const worldBox = new THREE.Box3().setFromObject(root);
             const sizeW = new THREE.Vector3();
             const centerW = new THREE.Vector3();
             worldBox.getSize(sizeW);
@@ -2144,33 +2903,286 @@ export class TerrariumScene {
     });
 
     const dom = this.renderer.domElement;
+    const clearHoldTimer = () => {
+      if (this.pressHoldTimer !== null) {
+        clearTimeout(this.pressHoldTimer);
+        this.pressHoldTimer = null;
+      }
+    };
+
     dom.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      clearHoldTimer();
+      this._updatePointerFromEvent(e);
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
+      const hit = this._pickSpecimen();
+      if (hit) {
+        this.pressCandidate = {
+          actor: hit,
+          pointerId: e.pointerId,
+          startTime: performance.now()
+        };
+        this.pressHoldTimer = setTimeout(() => {
+          this.pressHoldTimer = null;
+          if (this.pressCandidate && !this.dragState) {
+            this._beginDrag(this.pressCandidate.actor, this.pressCandidate.pointerId);
+          }
+        }, 180);
+      } else {
+        this.pressCandidate = null;
+      }
     });
 
     dom.addEventListener('pointermove', (e) => {
-      const rect = dom.getBoundingClientRect();
-      this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      this._updatePointerFromEvent(e);
+      if (this.dragState) {
+        this._updateDrag();
+        dom.style.cursor = 'grabbing';
+        return;
+      }
+      if (this.pressCandidate) {
+        const dx = e.clientX - this.pointerDownPos.x;
+        const dy = e.clientY - this.pointerDownPos.y;
+        if (Math.hypot(dx, dy) > 6) {
+          clearHoldTimer();
+          this._beginDrag(this.pressCandidate.actor, this.pressCandidate.pointerId);
+          this._updateDrag();
+          dom.style.cursor = 'grabbing';
+        }
+        return;
+      }
       const hit = this._pickSpecimen();
       this.hoveredInstanceId = hit ? hit.instanceId : null;
-      dom.style.cursor = hit ? 'pointer' : 'grab';
+      dom.style.cursor = hit ? 'grab' : 'default';
     });
 
-    dom.addEventListener('pointerup', (e) => {
+    const handlePointerRelease = (e, isCancel = false) => {
+      clearHoldTimer();
+      this._updatePointerFromEvent(e);
+      if (this.dragState) {
+        this._endDrag();
+        this.pressCandidate = null;
+        return;
+      }
+      const hadCandidate = this.pressCandidate;
+      this.pressCandidate = null;
+      if (isCancel) return;
+
       const dx = e.clientX - this.pointerDownPos.x;
       const dy = e.clientY - this.pointerDownPos.y;
       if (Math.hypot(dx, dy) > 6) return;
 
-      const rect = dom.getBoundingClientRect();
-      this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      const hit = this._pickSpecimen();
+      const hit = hadCandidate ? hadCandidate.actor : this._pickSpecimen();
       if (hit) {
         this.selectSpecimen(hit.instanceId);
       } else {
         this.selectSpecimen(null);
       }
+    };
+
+    dom.addEventListener('pointerup', (e) => handlePointerRelease(e, false));
+    dom.addEventListener('pointercancel', (e) => handlePointerRelease(e, true));
+    window.addEventListener('pointerup', (e) => {
+      if (this.dragState) handlePointerRelease(e, false);
+    });
+  }
+
+  _updatePointerFromEvent(e) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  }
+
+  _beginDrag(actor, pointerId) {
+    if (!actor) return;
+    if (this.dragState) this._endDrag();
+    this.fallingActors.delete(actor.instanceId);
+    const dom = this.renderer.domElement;
+    if (dom.setPointerCapture && pointerId !== undefined) {
+      try {
+        dom.setPointerCapture(pointerId);
+      } catch {
+        // Ignore synthetic/non-active pointer capture failures
+      }
+    }
+    this.hoveredInstanceId = null;
+
+    const rig = actor.rig;
+    const anchor = rig.getBodyCenterWorldPos
+      ? rig.getBodyCenterWorldPos()
+      : rig.pos.clone();
+    const baseG = sampleWalkableGroundY(rig.pos.x, rig.pos.z);
+    const isAerial = Boolean(rig.isAerial);
+    const grabLocalY = isAerial ? 0 : THREE.MathUtils.clamp(anchor.y - baseG, 0.04, 0.28);
+    const dragPlane = isAerial
+      ? new THREE.Plane(new THREE.Vector3(0, 0, 1), -anchor.z)
+      : new THREE.Plane(new THREE.Vector3(0, 1, 0), -anchor.y);
+
+    this.dragState = {
+      actor,
+      pointerId,
+      isAerial,
+      dragPlane,
+      grabLocalY,
+      lastRayZ: THREE.MathUtils.clamp(rig.pos.z, -1.32, 2.02),
+      lastValidX: rig.pos.x,
+      lastValidZ: rig.pos.z,
+      lastValidY: rig.pos.y,
+      targetLift: isAerial ? 0 : Math.max(0.05, this.liftOffsets.get(actor.instanceId) || 0.06),
+      canDropHere: true
+    };
+
+    dom.style.cursor = 'grabbing';
+    if (this.dropRingMesh) {
+      const gy = sampleWalkableGroundY(rig.pos.x, rig.pos.z);
+      this.dropRingMesh.position.set(rig.pos.x, gy + 0.02, rig.pos.z);
+      this.dropRingMesh.material.color.setHex(0xeef7c2);
+      this.dropRingMesh.visible = true;
+    }
+  }
+
+  _updateDrag() {
+    if (!this.dragState) return;
+    const { actor, isAerial, dragPlane } = this.dragState;
+    const rig = actor.rig;
+
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    let canDropHere = true;
+
+    if (isAerial) {
+      const hitPt = new THREE.Vector3();
+      if (this.raycaster.ray.intersectPlane(dragPlane, hitPt)) {
+        const nx = THREE.MathUtils.clamp(hitPt.x, -3.85, 3.85);
+        const nz = THREE.MathUtils.clamp(this.dragState.lastValidZ, -1.65, 1.68);
+        const floorY = sampleWalkableGroundY(nx, nz);
+        const ny = THREE.MathUtils.clamp(hitPt.y, floorY + 0.45, 3.85);
+        canDropHere = Math.abs(nx - hitPt.x) <= 0.01 && Math.abs(ny - hitPt.y) <= 0.01;
+        setRigDragPosition(rig, nx, nz, ny);
+        this.dragState.lastValidX = rig.pos.x;
+        this.dragState.lastValidY = rig.pos.y;
+        this.dragState.lastValidZ = rig.pos.z;
+      }
+    } else {
+      const targets = [];
+      if (this.groundMesh) targets.push(this.groundMesh);
+      this.perchableProps.forEach((p) => {
+        if (p.meshes && p.meshes.length) targets.push(...p.meshes);
+      });
+      const hits = targets.length ? this.raycaster.intersectObjects(targets, false) : [];
+      let bestHit = null;
+      for (let i = 0; i < hits.length; i++) {
+        const pt = hits[i].point;
+        if (Math.abs(pt.x) <= 4.35 && pt.z >= -1.75 && pt.z <= 2.35) {
+          bestHit = hits[i];
+          break;
+        }
+      }
+
+      let handPt = null;
+      if (bestHit) {
+        handPt = bestHit.point.clone();
+        const pullBack = bestHit.object !== this.groundMesh ? 0.22 : 0.08;
+        handPt.addScaledVector(this.raycaster.ray.direction, -pullBack);
+      } else {
+        const airPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -this.dragState.lastRayZ);
+        const airPt = new THREE.Vector3();
+        if (this.raycaster.ray.intersectPlane(airPlane, airPt)) {
+          handPt = airPt;
+        }
+      }
+
+      if (handPt) {
+        const nx = THREE.MathUtils.clamp(handPt.x, -4.1, 4.1);
+        const nz = THREE.MathUtils.clamp(handPt.z, -1.32, 2.02);
+        const groundY = sampleWalkableGroundY(nx, nz);
+        const handY = THREE.MathUtils.clamp(handPt.y, groundY + 0.05, 3.85);
+        this.dragState.lastRayZ = nz;
+
+        const moveDx = nx - rig.pos.x;
+        const moveDz = nz - rig.pos.z;
+        if (Math.hypot(moveDx, moveDz) > 0.04 && !(rig.ballState && rig.ballState !== 'walk')) {
+          const targetYaw = Math.atan2(moveDx, moveDz);
+          let diff = targetYaw - rig.yaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          rig.yaw += diff * 0.25;
+        }
+        setRigDragPosition(rig, nx, nz);
+        this.dragState.targetLift = Math.max(0.05, handY - groundY - this.dragState.grabLocalY);
+        canDropHere = this.walkZone.isWalkable(nx, nz);
+        if (canDropHere) {
+          this.dragState.lastValidX = rig.pos.x;
+          this.dragState.lastValidZ = rig.pos.z;
+        }
+      }
+    }
+
+    this.dragState.canDropHere = canDropHere;
+    if (this.dropRingMesh) {
+      const gy = sampleWalkableGroundY(rig.pos.x, rig.pos.z);
+      this.dropRingMesh.position.set(rig.pos.x, gy + 0.02, rig.pos.z);
+      this.dropRingMesh.material.color.setHex(canDropHere ? 0xeef7c2 : 0xf48b72);
+    }
+  }
+
+  _endDrag() {
+    if (!this.dragState) return;
+    const { actor, pointerId, isAerial, lastValidX, lastValidZ } = this.dragState;
+    const dom = this.renderer.domElement;
+    if (dom.releasePointerCapture && pointerId !== undefined) {
+      try {
+        dom.releasePointerCapture(pointerId);
+      } catch {
+        // Ignore if capture was already released
+      }
+    }
+    if (this.dropRingMesh) {
+      this.dropRingMesh.visible = false;
+    }
+
+    const rig = actor.rig;
+    const instanceId = actor.instanceId;
+    this.dragState = null;
+
+    const hit = this._pickSpecimen();
+    dom.style.cursor = hit ? 'grab' : 'default';
+
+    if (isAerial) {
+      if (this.onMoveSpecimen) {
+        this.onMoveSpecimen(instanceId, {
+          x: rig.pos.x,
+          z: rig.pos.z,
+          rotationY: rig.yaw || 0
+        });
+      }
+      return;
+    }
+
+    const startX = rig.pos.x;
+    const startZ = rig.pos.z;
+    const startLift = this.liftOffsets.get(instanceId) || 0;
+    const landing = this.walkZone.isWalkable(startX, startZ)
+      ? { x: startX, z: startZ }
+      : this.walkZone.findNearestWalkable(startX, startZ, lastValidX, lastValidZ);
+    const horizDist = Math.hypot(landing.x - startX, landing.z - startZ);
+    const startWorldY = sampleWalkableGroundY(startX, startZ) + startLift;
+    const endWorldY = sampleWalkableGroundY(landing.x, landing.z);
+    const duration = THREE.MathUtils.clamp(
+      0.22 + horizDist * 0.3 + Math.max(0, startWorldY - endWorldY) * 0.14,
+      0.22,
+      0.68
+    );
+
+    this.fallingActors.set(instanceId, {
+      actor,
+      startX,
+      startZ,
+      endX: landing.x,
+      endZ: landing.z,
+      startWorldY,
+      endWorldY,
+      elapsed: 0,
+      duration
     });
   }
 
@@ -2192,7 +3204,10 @@ export class TerrariumScene {
     const height = this.container.clientHeight || window.innerHeight;
     const aspect = width / height;
     const dist = this._computeTightCameraDistance(aspect);
-    this.defaultCameraPos.set(0, 2.38, Z_FRONT + dist);
+    this.defaultCameraPos.set(0, 2.52, Z_FRONT + dist);
+    if (this.controls) {
+      this.controls.maxDistance = Math.max(12.2, this.defaultCameraPos.distanceTo(this.defaultTarget) + 0.8);
+    }
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
@@ -2209,31 +3224,37 @@ export class TerrariumScene {
   selectSpecimen(instanceId) {
     this.selectedInstanceId = instanceId || null;
 
-    if (!this.reducedMotion) {
-      if (this.selectedInstanceId) {
-        const actor = this.actors.get(this.selectedInstanceId);
-        if (actor) {
-          const p = actor.rig.getBodyCenterWorldPos
-            ? actor.rig.getBodyCenterWorldPos()
-            : actor.rig.getHeadWorldPos();
-          const width = this.container.clientWidth || window.innerWidth;
-          const height = this.container.clientHeight || window.innerHeight;
-          const focusDist = 3.15;
-          let offsetX = 0;
-          if (width > 760) {
-            const halfH = focusDist * Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
-            const halfW = halfH * (width / height);
-            offsetX = halfW * 0.36;
-          }
-          const tx = THREE.MathUtils.clamp(p.x + offsetX, -2.6, 2.8);
-          const ty = THREE.MathUtils.clamp(p.y + 0.16, 1.0, 2.0);
-          const tz = THREE.MathUtils.clamp(p.z, -1.0, 1.8);
+    if (this.selectedInstanceId) {
+      const actor = this.actors.get(this.selectedInstanceId);
+      if (actor) {
+        const p = actor.rig.getBodyCenterWorldPos
+          ? actor.rig.getBodyCenterWorldPos()
+          : actor.rig.getHeadWorldPos();
+        const width = this.container.clientWidth || window.innerWidth;
+        const height = this.container.clientHeight || window.innerHeight;
+        const focusDist = 3.15;
+        let offsetX = 0;
+        if (width > 760) {
+          const halfH = focusDist * Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
+          const halfW = halfH * (width / height);
+          offsetX = halfW * 0.36;
+        }
+        const tx = THREE.MathUtils.clamp(p.x + offsetX, -4.0, 4.1);
+        const ty = THREE.MathUtils.clamp(p.y + 0.14, 1.0, 4.1);
+        const tz = THREE.MathUtils.clamp(p.z, -1.35, 2.05);
+        this.selectedFaceYaw = this.reducedMotion ? 0 : Math.atan2(tx - p.x, tz + focusDist - p.z);
+        if (!this.reducedMotion) {
           this.cameraTween = {
             pos: new THREE.Vector3(tx, ty + 0.88, tz + focusDist),
             target: new THREE.Vector3(tx, ty, tz)
           };
         }
       } else {
+        this.selectedFaceYaw = null;
+      }
+    } else {
+      this.selectedFaceYaw = null;
+      if (!this.reducedMotion) {
         this.cameraTween = {
           pos: this.defaultCameraPos.clone(),
           target: this.defaultTarget.clone()
@@ -2253,6 +3274,8 @@ export class TerrariumScene {
       if (!keepIds.has(id)) {
         actor.rig.dispose(this.scene);
         this.actors.delete(id);
+        this.fallingActors.delete(id);
+        this.liftOffsets.delete(id);
       }
     }
 
@@ -2280,6 +3303,7 @@ export class TerrariumScene {
         rotationY: Number(spec.rotationY) || 0,
         sampleGroundY: this.sampleGroundY,
         walkZone: this.walkZone,
+        airZone: this.airZone,
         instanceId: spec.instanceId
       });
 
@@ -2303,7 +3327,7 @@ export class TerrariumScene {
     let bugIdx = 0;
     this.actors.forEach((actor) => {
       allRigs.push(actor.rig);
-      if (bugIdx < 12) {
+      if (bugIdx < 12 && !actor.rig.isAerial) {
         const p = actor.rig.getBodyCenterWorldPos
           ? actor.rig.getBodyCenterWorldPos()
           : actor.rig.getHeadWorldPos();
@@ -2315,10 +3339,61 @@ export class TerrariumScene {
       this.bladeShaderMat.uniforms.uTime.value = elapsed;
     }
 
+    this.fallingActors.forEach((fall, id) => {
+      fall.elapsed += dt;
+      const t = Math.min(1, fall.elapsed / fall.duration);
+      const hEase = 1 - Math.pow(1 - t, 2.2);
+      const curX = THREE.MathUtils.lerp(fall.startX, fall.endX, hEase);
+      const curZ = THREE.MathUtils.lerp(fall.startZ, fall.endZ, hEase);
+      const vEase = Math.pow(t, 1.55);
+      const groundHere = sampleWalkableGroundY(curX, curZ);
+      const desiredWorldY = THREE.MathUtils.lerp(fall.startWorldY, fall.endWorldY, vEase);
+      const liftHere = t >= 1 ? 0 : Math.max(0, desiredWorldY - groundHere);
+
+      setRigDragPosition(fall.actor.rig, curX, curZ);
+      this.liftOffsets.set(id, liftHere);
+      fall.actor.root.position.y = liftHere;
+
+      if (t >= 1) {
+        this.fallingActors.delete(id);
+        fall.actor.root.position.y = 0;
+        if (this.onMoveSpecimen) {
+          this.onMoveSpecimen(id, {
+            x: fall.endX,
+            z: fall.endZ,
+            rotationY: fall.actor.rig.yaw || 0
+          });
+        }
+      }
+    });
+
+    const dragAlpha = 1 - Math.exp(-28 * dt);
+    const liftAlpha = 1 - Math.exp(-14 * dt);
     this.actors.forEach((actor) => {
+      const isDragged = Boolean(this.dragState && this.dragState.actor === actor);
+      const isFalling = this.fallingActors.has(actor.instanceId);
       const isSelected = actor.instanceId === this.selectedInstanceId;
-      const isHovered = actor.instanceId === this.hoveredInstanceId;
-      actor.rig.update(dt, elapsed, isSelected, allRigs, isHovered);
+      const isHovered = isDragged || isFalling ? false : actor.instanceId === this.hoveredInstanceId;
+      actor.rig.update(
+        dt,
+        elapsed,
+        isSelected || isDragged || isFalling,
+        allRigs,
+        isHovered,
+        isSelected && !isDragged && !isFalling ? this.selectedFaceYaw : null
+      );
+
+      if (actor.rig.isAerial) {
+        actor.root.position.y = 0;
+        return;
+      }
+      if (isFalling) return;
+      const targetLift = isDragged ? this.dragState.targetLift : 0;
+      const currLift = this.liftOffsets.get(actor.instanceId) || 0;
+      let nextLift = currLift + (targetLift - currLift) * (isDragged ? dragAlpha : liftAlpha);
+      if (!isDragged && Math.abs(nextLift) < 0.002) nextLift = 0;
+      this.liftOffsets.set(actor.instanceId, nextLift);
+      actor.root.position.y = nextLift;
     });
   }
 
@@ -2336,6 +3411,14 @@ export class TerrariumScene {
         this.motes.rotation.y = Math.sin(elapsed * 0.14) * 0.05;
         this.motes.position.y = Math.sin(elapsed * 0.55) * 0.03;
       }
+      if (this.waterShaderMat) {
+        this.waterShaderMat.uniforms.uTime.value = elapsed;
+      }
+      this.floatingPads.forEach((pad) => {
+        pad.mesh.position.y = pad.baseY + Math.sin(elapsed * 1.45 + pad.phase) * 0.004;
+        pad.mesh.rotation.x = Math.sin(elapsed * 1.15 + pad.phase) * 0.03;
+        pad.mesh.rotation.z = Math.cos(elapsed * 1.05 + pad.phase) * 0.03;
+      });
       this.swayPlants.forEach((p) => {
         p.group.rotation.z = Math.sin(elapsed * 1.15 + p.phase) * p.amp;
       });

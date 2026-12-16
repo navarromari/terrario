@@ -53,7 +53,11 @@ const toggleModeBtn = document.getElementById('toggle-mode-btn');
 const copyShareBtn = document.getElementById('copy-share-btn');
 const newTerrariumBtn = document.getElementById('new-terrarium-btn');
 const openSearchBtn = document.getElementById('open-search-btn');
-const specimenDockEl = document.getElementById('specimen-dock');
+const rosterToggleBtn = document.getElementById('roster-toggle-btn');
+const rosterCountLabel = document.getElementById('roster-count-label');
+const tankRosterPanel = document.getElementById('tank-roster-panel');
+const closeRosterBtn = document.getElementById('close-roster-btn');
+const rosterListEl = document.getElementById('roster-list');
 const toastEl = document.getElementById('toast');
 
 // Search drawer refs
@@ -169,11 +173,32 @@ function showToast(msg, options = {}) {
 const scene3d = new TerrariumScene(stageEl, {
   onSelectSpecimen(instanceId) {
     state.selectedInstanceId = instanceId;
-    renderDock();
+    renderTankRoster();
     if (instanceId) {
       openPlacedFieldCard(instanceId);
     } else if (state.modalContext && state.modalContext.type === 'placed') {
       closeFieldCard();
+    }
+  },
+  onMoveSpecimen(instanceId, pos) {
+    if (!state.terrarium || !pos) return;
+    const spec = state.terrarium.specimens.find((s) => s.instanceId === instanceId);
+    if (!spec) return;
+    spec.x = pos.x;
+    spec.z = pos.z;
+    spec.rotationY = pos.rotationY;
+
+    if (state.ownerMode && state.editToken) {
+      fetch(`/api/terrariums/${encodeURIComponent(state.slug)}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-edit-token': state.editToken
+        },
+        body: JSON.stringify({ specimens: state.terrarium.specimens })
+      }).catch((err) => {
+        console.warn('Could not persist moved specimen:', err);
+      });
     }
   }
 });
@@ -182,7 +207,8 @@ function renderHeader() {
   if (!state.terrarium) return;
   const count = state.terrarium.specimens.length;
   titleEl.textContent = state.terrarium.title;
-  metaEl.textContent = `by ${state.terrarium.ownerName} • ${count} specimen${count === 1 ? '' : 's'}`;
+  metaEl.textContent = `by ${state.terrarium.ownerName}`;
+  rosterCountLabel.textContent = `${count} specimen${count === 1 ? '' : 's'}`;
 
   if (state.ownerMode && state.editToken) {
     modeBadgeEl.textContent = 'Owner Mode';
@@ -196,17 +222,50 @@ function renderHeader() {
   }
 }
 
-function renderDock() {
-  specimenDockEl.innerHTML = '';
+function openTankRoster() {
+  if (!searchDrawer.classList.contains('hidden')) {
+    closeSearchDrawer();
+  }
+  tankRosterPanel.classList.remove('hidden');
+  rosterToggleBtn.setAttribute('aria-expanded', 'true');
+}
+
+function closeTankRoster() {
+  tankRosterPanel.classList.add('hidden');
+  rosterToggleBtn.setAttribute('aria-expanded', 'false');
+}
+
+function toggleTankRoster() {
+  if (tankRosterPanel.classList.contains('hidden')) {
+    openTankRoster();
+  } else {
+    closeTankRoster();
+  }
+}
+
+function renderTankRoster() {
+  rosterListEl.innerHTML = '';
   if (!state.terrarium) return;
 
   if (!state.terrarium.specimens.length) {
-    const emptyChip = document.createElement('button');
-    emptyChip.type = 'button';
-    emptyChip.className = 'dock-chip dock-chip-empty';
-    emptyChip.textContent = 'Empty tank — + Search Specimens';
-    emptyChip.addEventListener('click', openSearchDrawer);
-    specimenDockEl.appendChild(emptyChip);
+    const emptyWrap = document.createElement('div');
+    emptyWrap.className = 'roster-empty';
+
+    const emptyCopy = document.createElement('p');
+    emptyCopy.textContent = 'Empty tank — add critters from the encyclopedia!';
+
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'game-btn game-btn-primary';
+    addBtn.textContent = '+ Search Specimens';
+    addBtn.addEventListener('click', () => {
+      closeTankRoster();
+      openSearchDrawer();
+    });
+
+    emptyWrap.appendChild(emptyCopy);
+    emptyWrap.appendChild(addBtn);
+    rosterListEl.appendChild(emptyWrap);
     return;
   }
 
@@ -223,21 +282,58 @@ function renderDock() {
     const indexOfSpecies = (seenBySpecies.get(spec.speciesId) || 0) + 1;
     seenBySpecies.set(spec.speciesId, indexOfSpecies);
 
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = 'dock-chip';
-    if (spec.instanceId === state.selectedInstanceId) chip.classList.add('is-selected');
-    chip.textContent = totalOfSpecies > 1 ? `${baseName} #${indexOfSpecies}` : baseName;
-    chip.addEventListener('click', () => {
+    const itemBtn = document.createElement('button');
+    itemBtn.type = 'button';
+    itemBtn.className = 'roster-item';
+    if (spec.instanceId === state.selectedInstanceId) {
+      itemBtn.classList.add('is-selected');
+    }
+
+    let thumb;
+    if (meta && meta.photo && meta.photo.squareUrl) {
+      thumb = document.createElement('img');
+      thumb.className = 'roster-thumb';
+      thumb.src = meta.photo.squareUrl;
+      thumb.alt = baseName;
+    } else {
+      thumb = document.createElement('div');
+      thumb.className = 'roster-thumb';
+      thumb.innerHTML = `
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 19c0-7.5 5.5-13.5 14-14-0.5 8.5-6.5 14-14 14z" />
+          <path d="M5 19c4-4 8.5-7.5 14-14" />
+        </svg>
+      `;
+    }
+
+    const info = document.createElement('div');
+    info.className = 'roster-item-info';
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'roster-name';
+    nameEl.textContent = totalOfSpecies > 1 ? `${baseName} #${indexOfSpecies}` : baseName;
+    info.appendChild(nameEl);
+
+    if (meta && meta.scientificName) {
+      const sciEl = document.createElement('span');
+      sciEl.className = 'roster-sci';
+      sciEl.textContent = meta.scientificName;
+      info.appendChild(sciEl);
+    }
+
+    itemBtn.appendChild(thumb);
+    itemBtn.appendChild(info);
+    itemBtn.addEventListener('click', () => {
+      closeTankRoster();
       scene3d.selectSpecimen(spec.instanceId);
     });
-    specimenDockEl.appendChild(chip);
+    rosterListEl.appendChild(itemBtn);
   });
 }
 
 async function refreshSceneAndUi() {
   renderHeader();
-  renderDock();
+  renderTankRoster();
   if (state.terrarium) {
     await scene3d.syncSpecimens(state.terrarium.specimens, state.catalogById);
   }
@@ -425,6 +521,7 @@ function renderDrawerSubnav({ query }) {
 }
 
 function openSearchDrawer() {
+  closeTankRoster();
   drawerBackdrop.classList.remove('hidden');
   searchDrawer.classList.remove('hidden');
   if (!searchInput.value.trim() && !state.activeCategory) {
@@ -1048,6 +1145,18 @@ copyShareBtn.addEventListener('click', async () => {
   }
 });
 
+rosterToggleBtn.addEventListener('click', toggleTankRoster);
+closeRosterBtn.addEventListener('click', closeTankRoster);
+document.addEventListener('click', (e) => {
+  if (
+    !tankRosterPanel.classList.contains('hidden') &&
+    !tankRosterPanel.contains(e.target) &&
+    !rosterToggleBtn.contains(e.target)
+  ) {
+    closeTankRoster();
+  }
+});
+
 openSearchBtn.addEventListener('click', openSearchDrawer);
 closeSearchBtn.addEventListener('click', closeSearchDrawer);
 drawerBackdrop.addEventListener('click', closeSearchDrawer);
@@ -1122,8 +1231,8 @@ fcAddToTankBtn.addEventListener('click', async () => {
     speciesId: item.id,
     nickname: '',
     note: `verified ${item.scientificName}!`,
-    x: -3.1 + Math.random() * 6.2,
-    z: -0.6 + Math.random() * 2.2,
+    x: -3.65 + Math.random() * 7.3,
+    z: -0.8 + Math.random() * 2.5,
     rotationY: (Math.random() - 0.5) * 1.4
   };
   const ok = await saveTerrariumChanges([...state.terrarium.specimens, newInstance]);
@@ -1175,6 +1284,7 @@ document.addEventListener('keydown', (e) => {
     if (!fieldBackdrop.classList.contains('hidden')) closeFieldCard();
     else if (!newModalBackdrop.classList.contains('hidden')) newModalBackdrop.classList.add('hidden');
     else if (!searchDrawer.classList.contains('hidden')) closeSearchDrawer();
+    else if (!tankRosterPanel.classList.contains('hidden')) closeTankRoster();
     return;
   }
   if (

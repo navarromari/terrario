@@ -27,8 +27,18 @@
           </span>
           <div class="brand-text">
             <h1 id="terrarium-title">mari's moss tank</h1>
-            <span id="terrarium-meta" class="meta-line">by mari • 2 specimens</span>
+            <span id="terrarium-meta" class="meta-line">by mari</span>
           </div>
+          <button
+            id="roster-toggle-btn"
+            type="button"
+            class="roster-trigger-btn"
+            aria-expanded="false"
+            aria-controls="tank-roster-panel"
+          >
+            <span id="roster-count-label">0 specimens</span>
+            <span class="roster-caret" aria-hidden="true">▾</span>
+          </button>
           <span id="mode-badge" class="mode-badge">Public View</span>
         </div>
 
@@ -48,10 +58,17 @@
         </div>
       </header>
 
-      <!-- Bottom Quick-Pick Specimen Dock -->
-      <footer class="hud-bottom">
-        <div id="specimen-dock" class="specimen-dock" aria-label="Specimens in this terrarium"></div>
-      </footer>
+      <!-- Tank Roster Panel (Anchored Below Header Pill) -->
+      <aside id="tank-roster-panel" class="roster-panel hidden" aria-label="Specimens in this terrarium">
+        <div class="roster-header">
+          <div>
+            <h2>In This Tank</h2>
+            <p id="roster-sub" class="roster-sub">Click a specimen to focus</p>
+          </div>
+          <button id="close-roster-btn" type="button" class="icon-btn icon-btn-sm" aria-label="Close roster">✕</button>
+        </div>
+        <div id="roster-list" class="roster-list"></div>
+      </aside>
 
       <!-- Toast Notification -->
       <div id="toast" class="game-toast hidden" role="status"></div>

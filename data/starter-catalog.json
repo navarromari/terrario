@@ -232,5 +232,239 @@
         "url": "https://www.inaturalist.org/taxa/480298-Cornu-aspersum"
       }
     ]
+  },
+  {
+    "id": "danaus-plexippus",
+    "commonName": "Monarch Butterfly",
+    "scientificName": "Danaus plexippus",
+    "authorship": "(Linnaeus, 1758)",
+    "category": "butterflies",
+    "taxonomicStatus": "accepted",
+    "taxonomicNote": "Formally described nymphalid butterfly.",
+    "taxonomy": "Animalia › Arthropoda › Insecta › Lepidoptera › Nymphalidae",
+    "inatTaxonId": 48662,
+    "gbifKey": 5133088,
+    "available": true,
+    "modelUrl": null,
+    "rigType": "danaus-plexippus",
+    "fallbackArchetype": "butterfly",
+    "anatomy": "Tangerine-orange wings with black tubular veins, double rows of white marginal spots, male hindwing scent pouch, clubbed antennae, coiled proboscis, and 4 functional walking legs (plus tiny folded brush forelegs).",
+    "traitSpotlight": {
+      "title": "Milkweed Shields & Migratory Wings",
+      "curiosity": "As a caterpillar, the monarch feeds exclusively on toxic milkweed and stores those plant chemicals to warn away hungry birds. Even its crisp white border spots pull double duty—cooling wing edges just enough to reduce drag over thousands of migratory miles!"
+    },
+    "targetSize": 1.15,
+    "groundOffset": 0,
+    "modelYawOffset": 0,
+    "walkSpeed": 0.4,
+    "habitat": "Sun-drenched wildflower meadows, milkweed fields, and temperate migration corridors (Americas).",
+    "summary": "A celebrated migratory butterfly with stained-glass orange wings laced in crisp black veins.",
+    "specialistSources": [
+      {
+        "label": "Catalogue of Life / GBIF",
+        "url": "https://www.gbif.org/species/5133088"
+      },
+      {
+        "label": "BugGuide",
+        "url": "https://bugguide.net/node/view/540"
+      },
+      {
+        "label": "iNaturalist",
+        "url": "https://www.inaturalist.org/taxa/48662-Danaus-plexippus"
+      }
+    ]
+  },
+  {
+    "id": "porcellio-laevis-dairy-cow",
+    "commonName": "Dairy Cow Isopod",
+    "scientificName": "Porcellio laevis",
+    "authorship": "Latreille, 1804 (\"Dairy Cow\" morph)",
+    "category": "isopods",
+    "taxonomicStatus": "accepted",
+    "taxonomicNote": "Captive-bred pied morph of the formally described smooth woodlouse Porcellio laevis (unable to conglobate into a ball).",
+    "taxonomy": "Animalia › Arthropoda › Malacostraca › Isopoda › Porcellionidae",
+    "inatTaxonId": 296087,
+    "gbifKey": 6284535,
+    "available": true,
+    "modelUrl": null,
+    "rigType": "porcellio-laevis",
+    "fallbackArchetype": "isopod",
+    "anatomy": "Smooth porcelain-white carapace with asymmetrical black patches, 7 pereonites, 5 pleonites, 2 spear-like rear uropods, 14 jointed legs (7 pairs), and 1 pair of bent antennae; fast metachronal wave gait.",
+    "traitSpotlight": {
+      "title": "Dashing Cleaner of the Forest Floor",
+      "curiosity": "Unlike pill woodlice, this flat-bodied speedster can't roll into a ball—instead, it relies on a burst of scuttling speed! Terrarium keepers adore it for its bold cow-spot coat and tireless cleanup appetite."
+    },
+    "targetSize": 1.0,
+    "groundOffset": 0,
+    "modelYawOffset": 0,
+    "walkSpeed": 0.27,
+    "habitat": "Warm, rich leaf litter, rotting bark, and sheltered compost soil (cosmopolitan; \"Dairy Cow\" captive morph).",
+    "summary": "A sleek, energetic black-and-white spotted woodlouse prized by bioactive terrarium keepers.",
+    "specialistSources": [
+      {
+        "label": "Catalogue of Life / GBIF",
+        "url": "https://www.gbif.org/species/6284535"
+      },
+      {
+        "label": "Schmalfuss World Catalog (ITIS)",
+        "url": "https://www.itis.gov/servlet/SingleRpt/SingleRpt?search_topic=TSN&search_value=596330"
+      },
+      {
+        "label": "iNaturalist",
+        "url": "https://www.inaturalist.org/taxa/296087-Porcellio-laevis"
+      }
+    ]
+  },
+  {
+    "id": "lucanus-cervus",
+    "commonName": "European Stag Beetle",
+    "scientificName": "Lucanus cervus",
+    "authorship": "(Linnaeus, 1758)",
+    "category": "beetles",
+    "taxonomicStatus": "accepted",
+    "taxonomicNote": "Formally described lucanid beetle (male morphology depicted).",
+    "taxonomy": "Animalia › Arthropoda › Insecta › Coleoptera › Lucanidae",
+    "inatTaxonId": 61749,
+    "gbifKey": 5743122,
+    "available": true,
+    "modelUrl": null,
+    "rigType": "lucanus-cervus",
+    "fallbackArchetype": "beetle",
+    "anatomy": "Glossy chestnut elytra, dark brown-black pronotum, hypertrophied mahogany antler-like mandibles (male), elbowed antennae with fanned clubs, and 6 thoracic legs; alternating tripod gait.",
+    "traitSpotlight": {
+      "title": "Antlers Built for Wrestling, Not Biting",
+      "curiosity": "A male's giant maroon antlers look fierce, yet they lack strong pinching leverage—they're used to hoist rival suitors off oak branches like tiny sumo wrestlers! Adults don't even chew food; they lap up sweet tree sap with a bristly tongue."
+    },
+    "targetSize": 1.05,
+    "groundOffset": 0,
+    "modelYawOffset": 0,
+    "walkSpeed": 0.145,
+    "habitat": "Ancient oak woodlands, sunny hedgerows, and decaying hardwood stumps across Europe.",
+    "summary": "Europe's largest terrestrial beetle, crowned with dramatic chestnut antlers.",
+    "specialistSources": [
+      {
+        "label": "Catalogue of Life / GBIF",
+        "url": "https://www.gbif.org/species/5743122"
+      },
+      {
+        "label": "iNaturalist",
+        "url": "https://www.inaturalist.org/taxa/61749-Lucanus-cervus"
+      }
+    ]
+  },
+  {
+    "id": "phyllocrania-paradoxa",
+    "commonName": "Ghost Mantis",
+    "scientificName": "Phyllocrania paradoxa",
+    "authorship": "Burmeister, 1838",
+    "category": "mantises",
+    "taxonomicStatus": "accepted",
+    "taxonomicNote": "Formally described hymenopodid dead-leaf mantis.",
+    "taxonomy": "Animalia › Arthropoda › Insecta › Mantodea › Hymenopodidae",
+    "inatTaxonId": 474010,
+    "gbifKey": 1406423,
+    "available": true,
+    "modelUrl": null,
+    "rigType": "phyllocrania-paradoxa",
+    "fallbackArchetype": "mantis",
+    "anatomy": "Tall asymmetrical leaf-crest (corona), flanged leaf-like prothorax, ragged dried-leaf abdomen, 2 serrated raptorial forelegs, and 4 lobed walking legs (6 thoracic legs total).",
+    "traitSpotlight": {
+      "title": "Swaying Like a Withered Leaf",
+      "curiosity": "Even in a draft-free room, this master of disguise rocks gently back and forth to mimic a crisp dead leaf trembling in the breeze! It's also unusually sociable for a mantis when kept well-fed."
+    },
+    "targetSize": 1.0,
+    "groundOffset": 0,
+    "modelYawOffset": 0,
+    "walkSpeed": 0.095,
+    "habitat": "Warm, dry savannas, scrubland branches, and dried foliage across sub-Saharan Africa and Madagascar.",
+    "summary": "A hauntingly intricate ambush hunter sculpted to resemble a curled, withered autumn leaf.",
+    "specialistSources": [
+      {
+        "label": "Catalogue of Life / GBIF",
+        "url": "https://www.gbif.org/species/1406423"
+      },
+      {
+        "label": "iNaturalist",
+        "url": "https://www.inaturalist.org/taxa/474010-Phyllocrania-paradoxa"
+      }
+    ]
+  },
+  {
+    "id": "maratus-volans",
+    "commonName": "Peacock Spider",
+    "scientificName": "Maratus volans",
+    "authorship": "(O.Pickard-Cambridge, 1874)",
+    "category": "spiders",
+    "taxonomicStatus": "accepted",
+    "taxonomicNote": "Formally described Australian salticid spider (male display morphology depicted).",
+    "taxonomy": "Animalia › Arthropoda › Arachnida › Araneae › Salticidae",
+    "inatTaxonId": 53605,
+    "gbifKey": 2176160,
+    "available": true,
+    "modelUrl": null,
+    "rigType": "maratus-volans",
+    "fallbackArchetype": "spider",
+    "anatomy": "Striped cephalothorax with 8 glossy eyes, unfurlable iridescent blue-and-crimson abdominal fan flaps fringed in white, and 8 jointed legs (4 pairs, including elongated white-tipped third legs).",
+    "traitSpotlight": {
+      "title": "A 5-Millimeter Peacock Dance",
+      "curiosity": "No bigger than a grain of rice, the male unfurls his hidden painted tail-fan straight into the air and semaphores with his white-tipped third legs! Structural micro-gratings on his scales split light into electric rainbow hues."
+    },
+    "targetSize": 0.72,
+    "groundOffset": 0,
+    "modelYawOffset": 0,
+    "walkSpeed": 0.22,
+    "habitat": "Coastal heathland, sunny eucalyptus leaf litter, and low Australian shrubs (New South Wales & Queensland).",
+    "summary": "A tiny Australian jumping spider famous for its dazzling iridescent courtship fan dance.",
+    "specialistSources": [
+      {
+        "label": "World Spider Catalog (NMBE)",
+        "url": "https://wsc.nmbe.ch/species/31080"
+      },
+      {
+        "label": "Catalogue of Life / GBIF",
+        "url": "https://www.gbif.org/species/2176160"
+      },
+      {
+        "label": "iNaturalist",
+        "url": "https://www.inaturalist.org/taxa/53605-Maratus-volans"
+      }
+    ]
+  },
+  {
+    "id": "cepaea-nemoralis",
+    "commonName": "Grove Snail",
+    "scientificName": "Cepaea nemoralis",
+    "authorship": "(Linnaeus, 1758)",
+    "category": "snails",
+    "taxonomicStatus": "accepted",
+    "taxonomicNote": "Formally described terrestrial pulmonate snail (yellow banded brown-lipped morph).",
+    "taxonomy": "Animalia › Mollusca › Gastropoda › Stylommatophora › Helicidae",
+    "inatTaxonId": 48586,
+    "gbifKey": 2294280,
+    "available": true,
+    "modelUrl": null,
+    "rigType": "cepaea-nemoralis",
+    "fallbackArchetype": "snail",
+    "anatomy": "Globular buttercup-yellow spiral shell with dark chocolate-brown bands and espresso aperture lip (4.5–5.5 whorls), golden muscular foot (0 legs), 2 upper eyestalks, and 2 lower feelers.",
+    "traitSpotlight": {
+      "title": "Pin-Striped Coats Built for Climate",
+      "curiosity": "Walk a sunny hedgerow and a shady wood and you'll spot different Grove Snail paint jobs—paler yellow shells reflect midday heat in open meadows, while darker multi-banded shells soak up warmth under tree shade!"
+    },
+    "targetSize": 0.76,
+    "groundOffset": 0,
+    "modelYawOffset": 0,
+    "walkSpeed": 0.085,
+    "habitat": "Chalk grasslands, mossy hedgerows, woodland margins, and damp European gardens.",
+    "summary": "A cheerful yellow-and-chocolate banded land snail wearing a signature dark-brown shell lip.",
+    "specialistSources": [
+      {
+        "label": "Catalogue of Life / GBIF",
+        "url": "https://www.gbif.org/species/2294280"
+      },
+      {
+        "label": "iNaturalist",
+        "url": "https://www.inaturalist.org/taxa/48586-Cepaea-nemoralis"
+      }
+    ]
   }
 ]

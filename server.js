@@ -213,11 +213,15 @@ function readBody(req) {
 }
 
 async function getStarterPhotoMap(catalog) {
-  if (starterPhotoCache.map && Date.now() - starterPhotoCache.ts < PHOTO_CACHE_TTL_MS) {
+  const ids = [...new Set(catalog.map((s) => s.inatTaxonId).filter(Boolean))];
+  if (
+    starterPhotoCache.map &&
+    Date.now() - starterPhotoCache.ts < PHOTO_CACHE_TTL_MS &&
+    ids.every((id) => starterPhotoCache.map.has(id))
+  ) {
     return starterPhotoCache.map;
   }
 
-  const ids = [...new Set(catalog.map((s) => s.inatTaxonId).filter(Boolean))];
   const photoMap = new Map();
   if (!ids.length) return photoMap;
 
