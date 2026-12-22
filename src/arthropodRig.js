@@ -375,6 +375,24 @@ export function advanceWanderSteering(
 ) {
   rig.isTurning = false;
 
+  const pad = rig.bodyClearance || 0.18;
+  const hasSegBody = Boolean(rig.nodes && rig.nodes.length);
+  const isFootprintClear = (x, z, yaw) => {
+    if (!rig.walkZone) return true;
+    if (!rig.walkZone.isWalkable(x, z, pad)) return false;
+    if (hasSegBody) {
+      const bx = Math.sin(yaw);
+      const bz = Math.cos(yaw);
+      if (
+        !rig.walkZone.isWalkable(x - bx * 0.34, z - bz * 0.34, 0.08) ||
+        !rig.walkZone.isWalkable(x - bx * 0.58, z - bz * 0.58, 0.06)
+      ) {
+        return false;
+      }
+    }
+    return true;
+  };
+
   const toTargetX = rig.targetX - rig.pos.x;
   const toTargetZ = rig.targetZ - rig.pos.z;
   const targetDist = Math.hypot(toTargetX, toTargetZ);
@@ -389,7 +407,7 @@ export function advanceWanderSteering(
     }
     if (rig.waitTimer <= 0) {
       const nextTarget = rig.walkZone
-        ? rig.walkZone.pickSafeTarget(rig.pos.x, rig.pos.z)
+        ? rig.walkZone.pickSafeTarget(rig.pos.x, rig.pos.z, pad)
         : defaultTargetFn();
       rig.targetX = nextTarget.x;
       rig.targetZ = nextTarget.z;
@@ -450,8 +468,8 @@ export function advanceWanderSteering(
   const lookZ = rig.pos.z + Math.cos(rig.yaw) * 0.2;
 
   const hasClearance = rig.walkZone && rig.walkZone.clearanceScore;
-  const currClear = hasClearance ? rig.walkZone.clearanceScore(rig.pos.x, rig.pos.z) : 1.0;
-  const nextClear = hasClearance ? rig.walkZone.clearanceScore(nextX, nextZ) : 1.0;
+  const currClear = hasClearance ? rig.walkZone.clearanceScore(rig.pos.x, rig.pos.z, pad) : 1.0;
+  const nextClear = hasClearance ? rig.walkZone.clearanceScore(nextX, nextZ, pad) : 1.0;
 
   let moved = false;
   if (currClear < 1.0) {
@@ -474,7 +492,7 @@ export function advanceWanderSteering(
   } else {
     const pathClear =
       !rig.walkZone ||
-      (rig.walkZone.isWalkable(nextX, nextZ) && rig.walkZone.isWalkable(lookX, lookZ));
+      (isFootprintClear(nextX, nextZ, rig.yaw) && rig.walkZone.isWalkable(lookX, lookZ, pad));
     if (pathClear) {
       rig.pos.x = nextX;
       rig.pos.z = nextZ;
@@ -488,7 +506,7 @@ export function advanceWanderSteering(
         const cz = rig.pos.z + Math.cos(candYaw) * step;
         const clx = rig.pos.x + Math.sin(candYaw) * 0.2;
         const clz = rig.pos.z + Math.cos(candYaw) * 0.2;
-        if (rig.walkZone.isWalkable(cx, cz) && rig.walkZone.isWalkable(clx, clz)) {
+        if (isFootprintClear(cx, cz, candYaw) && rig.walkZone.isWalkable(clx, clz, pad)) {
           rig.yaw += offset * Math.min(1, dt * yawRate * 1.3);
           rig.pos.x = cx;
           rig.pos.z = cz;
@@ -515,7 +533,7 @@ export function advanceWanderSteering(
     rig._progressTimer = 0;
     if (progressDist < 0.08) {
       const fresh = rig.walkZone
-        ? rig.walkZone.pickSafeTarget(rig.pos.x, rig.pos.z)
+        ? rig.walkZone.pickSafeTarget(rig.pos.x, rig.pos.z, pad)
         : defaultTargetFn();
       rig.targetX = fresh.x;
       rig.targetZ = fresh.z;
@@ -532,7 +550,7 @@ export function advanceWanderSteering(
   rig.stuckTimer = (rig.stuckTimer || 0) + dt;
   if (Math.abs(diff) <= 0.35 || rig.stuckTimer > 0.65) {
     const safe = rig.walkZone
-      ? rig.walkZone.pickSafeTarget(rig.pos.x, rig.pos.z)
+      ? rig.walkZone.pickSafeTarget(rig.pos.x, rig.pos.z, pad)
       : defaultTargetFn();
     rig.targetX = safe.x;
     rig.targetZ = safe.z;
@@ -724,6 +742,7 @@ export class ArmadillidiumRig {
     this.stuckTimer = 0;
     this.phaseOffset = Math.random() * Math.PI * 2;
     this.speedFactor = 0;
+    this.bodyClearance = 0.24;
 
     // Conglobation ("ball mode") state machine
     this.ballState = 'walk'; // 'walk' | 'curl' | 'hold' | 'uncurl'
@@ -1531,6 +1550,7 @@ export class CoccinellaRig {
     this.stuckTimer = 0;
     this.phaseOffset = Math.random() * Math.PI * 2;
     this.speedFactor = 0;
+    this.bodyClearance = 0.18;
 
     this.activeTripod = 0;
     this.tripodCooldown = 0;
@@ -2118,6 +2138,7 @@ export class CornuRig {
     this.stuckTimer = 0;
     this.phaseOffset = Math.random() * Math.PI * 2;
     this.speedFactor = 0;
+    this.bodyClearance = 0.18;
     this.retractBlend = 0; // 0 = extended, 1 = cozy shell recoil on hover
     this.retractHoldTimer = 0;
 
@@ -2450,6 +2471,7 @@ export class PhidippusRig {
     this.stuckTimer = 0;
     this.phaseOffset = Math.random() * Math.PI * 2;
     this.speedFactor = 0;
+    this.bodyClearance = 0.18;
 
     this.activeTetrapod = 0;
     this.gaitCooldown = 0;
@@ -2893,6 +2915,7 @@ export class HymenopusRig {
     this.stuckTimer = 0;
     this.phaseOffset = Math.random() * Math.PI * 2;
     this.speedFactor = 0;
+    this.bodyClearance = 0.18;
 
     this.activeDiag = 0;
     this.gaitCooldown = 0;

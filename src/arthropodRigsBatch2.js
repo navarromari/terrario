@@ -891,6 +891,7 @@ export class PorcellioRig {
     this.stuckTimer = 0;
     this.phaseOffset = Math.random() * Math.PI * 2;
     this.speedFactor = 0;
+    this.bodyClearance = 0.24;
     this.hunkerBlend = 0;
 
     this._buildBody();
@@ -1284,6 +1285,7 @@ export class LucanusRig {
     this.stuckTimer = 0;
     this.phaseOffset = Math.random() * Math.PI * 2;
     this.speedFactor = 0;
+    this.bodyClearance = 0.24;
     this.activeTripod = 0;
     this.tripodCooldown = 0;
     this.legs = [];
@@ -1658,6 +1660,7 @@ export class PhyllocraniaRig {
     this.stuckTimer = 0;
     this.phaseOffset = Math.random() * Math.PI * 2;
     this.speedFactor = 0;
+    this.bodyClearance = 0.18;
     this.activeDiag = 0;
     this.gaitCooldown = 0;
     this.legs = [];
@@ -2100,6 +2103,7 @@ export class MaratusRig {
     this.stuckTimer = 0;
     this.phaseOffset = Math.random() * Math.PI * 2;
     this.speedFactor = 0;
+    this.bodyClearance = 0.18;
     this.activeTetrapod = 0;
     this.gaitCooldown = 0;
     this.legs = [];
