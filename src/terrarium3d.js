@@ -10,7 +10,7 @@ const DEFAULT_SCENARIO = {
     fov: 34,
     y: 2.2,
     baseZ: 10.6,
-    minDistance: 2.6,
+    minDistance: 3.0,
     maxDistance: 12.2
   },
   floor: {
@@ -23,7 +23,7 @@ const DEFAULT_SCENARIO = {
     walkMaxX: 4.15,
     walkMinZ: -1.16,
     walkMaxZ: 1.44,
-    shadowOpacity: 0.28,
+    shadowOpacity: 0.34,
     shadowColor: '#26190d'
   },
   lighting: {
@@ -42,8 +42,8 @@ const DEFAULT_SCENARIO = {
   water: { cx: -3.28, cz: 1.44, rx: 1.66, rz: 0.72, shimmerOpacity: 0.42 },
   obstacles: [],
   walkablePolygon: [
-    [-0.18, -0.82],
-    [0.86, -0.82],
+    [-0.14, -0.70],
+    [0.90, -0.70],
     [1.06, -0.45],
     [1.12, 0.04],
     [1.56, 0.34],
@@ -57,9 +57,9 @@ const DEFAULT_SCENARIO = {
     [-0.65, 1.50],
     [-1.18, 1.38],
     [-1.44, 0.92],
-    [-1.78, 0.58],
-    [-1.58, 0.28],
-    [-0.72, 0.14],
+    [-1.66, 0.64],
+    [-1.38, 0.38],
+    [-0.64, 0.26],
     [-0.24, -0.22]
   ],
   perchZones: [
@@ -343,7 +343,8 @@ export class TerrariumScene {
           for (const frac of [0.22, 0.48, 0.72, 0.9]) {
             const mx = THREE.MathUtils.lerp(currX, tx, frac);
             const mz = THREE.MathUtils.lerp(currZ, tz, frac);
-            if (!this.walkZone.isWalkable(mx, mz, pad)) {
+            const stepPad = frac < 0.35 ? Math.max(0.08, pad * 0.65) : Math.max(0.1, pad * 0.85);
+            if (!this.walkZone.isWalkable(mx, mz, stepPad)) {
               lineClear = false;
               break;
             }
@@ -688,15 +689,28 @@ export class TerrariumScene {
       motePositions[i * 3 + 1] = 1.45 + Math.random() * 2.95;
       motePositions[i * 3 + 2] = -1.6 + Math.random() * 3.1;
     }
+    const moteCanvas = document.createElement('canvas');
+    moteCanvas.width = 32;
+    moteCanvas.height = 32;
+    const moteCtx = moteCanvas.getContext('2d');
+    const moteGrad = moteCtx.createRadialGradient(16, 16, 1, 16, 16, 16);
+    moteGrad.addColorStop(0.0, 'rgba(255, 252, 238, 1.0)');
+    moteGrad.addColorStop(0.45, 'rgba(255, 248, 224, 0.55)');
+    moteGrad.addColorStop(1.0, 'rgba(255, 247, 220, 0.0)');
+    moteCtx.fillStyle = moteGrad;
+    moteCtx.fillRect(0, 0, 32, 32);
+    const moteSpriteTex = new THREE.CanvasTexture(moteCanvas);
     const moteGeo = new THREE.BufferGeometry();
     moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
     this.motes = new THREE.Points(
       moteGeo,
       new THREE.PointsMaterial({
         color: 0xfff7dc,
-        size: 0.042,
+        map: moteSpriteTex,
+        size: 0.056,
+        alphaTest: 0.01,
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.48,
         depthWrite: false
       })
     );
@@ -939,62 +953,142 @@ export class TerrariumScene {
       const planeW = planeH * aspect;
       const geo = new THREE.PlaneGeometry(planeW, planeH, cfg.sway ? 16 : 1, cfg.sway ? 12 : 1);
 
-      let mat;
+      if (cfg.opaque) {
+        const mat = new THREE.MeshBasicMaterial({
+          map: tex,
+          toneMapped: false,
+          transparent: false,
+          depthWrite: true
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(0, cam.y, cfg.z);
+        mesh.renderOrder = cfg.renderOrder ?? 0;
+        this.stageGroup.add(mesh);
+        this.layerMeshes.push(mesh);
+        return;
+      }
+
+      const baseOrder = cfg.renderOrder ?? 3;
       if (cfg.sway) {
-        mat = new THREE.ShaderMaterial({
+        const swayVert = `
+          uniform float uTime;
+          uniform float uAmp;
+          uniform float uSpeed;
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            vec3 p = position;
+            float rootMask = smoothstep(0.22, 0.42, uv.y);
+            p.x += sin(uTime * uSpeed + uv.x * 11.0) * uAmp * 12.0 * rootMask;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          }
+        `;
+        const coreMat = new THREE.ShaderMaterial({
           transparent: false,
           depthWrite: true,
-          alphaToCoverage: true,
           side: THREE.FrontSide,
           uniforms: {
             uMap: { value: tex },
             uTime: { value: 0 },
             uAmp: { value: cfg.swayAmp ?? 0.002 },
-            uSpeed: { value: cfg.swaySpeed ?? 1.25 },
-            uAlphaTest: { value: cfg.alphaTest ?? 0.5 }
+            uSpeed: { value: cfg.swaySpeed ?? 1.25 }
           },
-          vertexShader: `
-            uniform float uTime;
-            uniform float uAmp;
-            uniform float uSpeed;
-            varying vec2 vUv;
-            void main() {
-              vUv = uv;
-              vec3 p = position;
-              float rootMask = smoothstep(0.22, 0.42, uv.y);
-              p.x += sin(uTime * uSpeed + uv.x * 11.0) * uAmp * 12.0 * rootMask;
-              gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-            }
-          `,
+          vertexShader: swayVert,
           fragmentShader: `
             uniform sampler2D uMap;
-            uniform float uAlphaTest;
             varying vec2 vUv;
             void main() {
               vec4 texel = texture2D(uMap, vUv);
-              if (texel.a < uAlphaTest) discard;
+              if (texel.a < 0.90) discard;
               gl_FragColor = vec4(texel.rgb, 1.0);
               #include <colorspace_fragment>
             }
           `
         });
-        this.swayMaterials.push(mat);
+        const edgeMat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          depthTest: true,
+          side: THREE.FrontSide,
+          uniforms: {
+            uMap: { value: tex },
+            uTime: { value: 0 },
+            uAmp: { value: cfg.swayAmp ?? 0.002 },
+            uSpeed: { value: cfg.swaySpeed ?? 1.25 }
+          },
+          vertexShader: swayVert,
+          fragmentShader: `
+            uniform sampler2D uMap;
+            varying vec2 vUv;
+            void main() {
+              vec4 texel = texture2D(uMap, vUv);
+              if (texel.a < 0.015) discard;
+              gl_FragColor = vec4(texel.rgb, texel.a);
+              #include <colorspace_fragment>
+            }
+          `
+        });
+        this.swayMaterials.push(coreMat, edgeMat);
+
+        const coreMesh = new THREE.Mesh(geo, coreMat);
+        coreMesh.position.set(0, cam.y, cfg.z);
+        coreMesh.renderOrder = baseOrder;
+        this.stageGroup.add(coreMesh);
+        this.layerMeshes.push(coreMesh);
+
+        const edgeMesh = new THREE.Mesh(geo.clone(), edgeMat);
+        edgeMesh.position.set(0, cam.y, cfg.z + 0.0006);
+        edgeMesh.renderOrder = baseOrder + 0.5;
+        this.stageGroup.add(edgeMesh);
+        this.layerMeshes.push(edgeMesh);
       } else {
-        mat = new THREE.MeshBasicMaterial({
+        // Pass 1: Solid depth-writing occluder core for zero bug bleed-through
+        const coreMat = new THREE.MeshBasicMaterial({
           map: tex,
           toneMapped: false,
           transparent: false,
           depthWrite: true,
-          alphaTest: cfg.opaque ? 0 : cfg.alphaTest ?? 0.5,
-          alphaToCoverage: !cfg.opaque
+          alphaTest: 0.90
         });
-      }
+        const coreMesh = new THREE.Mesh(geo, coreMat);
+        coreMesh.position.set(0, cam.y, cfg.z);
+        coreMesh.renderOrder = baseOrder;
+        this.stageGroup.add(coreMesh);
+        this.layerMeshes.push(coreMesh);
 
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(0, cam.y, cfg.z);
-      mesh.renderOrder = cfg.renderOrder ?? 0;
-      this.stageGroup.add(mesh);
-      this.layerMeshes.push(mesh);
+        // Pass 2: Silky feathered anti-aliased edge overlay (depthTest keeps front bugs in front)
+        const edgeMat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          depthTest: true,
+          side: THREE.FrontSide,
+          uniforms: {
+            uMap: { value: tex }
+          },
+          vertexShader: `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform sampler2D uMap;
+            varying vec2 vUv;
+            void main() {
+              vec4 texel = texture2D(uMap, vUv);
+              if (texel.a < 0.015) discard;
+              gl_FragColor = vec4(texel.rgb, texel.a);
+              #include <colorspace_fragment>
+            }
+          `
+        });
+        const edgeMesh = new THREE.Mesh(geo.clone(), edgeMat);
+        edgeMesh.position.set(0, cam.y, cfg.z + 0.0006);
+        edgeMesh.renderOrder = baseOrder + 0.5;
+        this.stageGroup.add(edgeMesh);
+        this.layerMeshes.push(edgeMesh);
+      }
     });
 
     // Re-ground any specimens that spawned before the manifest finished loading
@@ -1334,7 +1428,7 @@ export class TerrariumScene {
           : actor.rig.getHeadWorldPos();
         const width = this.container.clientWidth || window.innerWidth;
         const height = this.container.clientHeight || window.innerHeight;
-        const focusDist = 3.25;
+        const focusDist = 3.55;
         let offsetX = 0;
         if (width > 760) {
           const halfH = focusDist * Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
@@ -1344,11 +1438,18 @@ export class TerrariumScene {
         const tx = THREE.MathUtils.clamp(p.x + offsetX, -3.6, 3.8);
         const ty = THREE.MathUtils.clamp(p.y + 0.16, 1.25, 3.6);
         const tz = THREE.MathUtils.clamp(p.z, -1.1, 1.85);
-        this.selectedFaceYaw = this.reducedMotion ? 0 : Math.atan2(tx - p.x, tz + focusDist - p.z);
+        const targetVec = new THREE.Vector3(tx, ty, tz);
+        const rayDir = this.defaultCameraPos.clone().sub(targetVec);
+        const totalLen = rayDir.length();
+        const camPos = targetVec
+          .clone()
+          .add(rayDir.normalize().multiplyScalar(Math.min(focusDist, totalLen * 0.92)));
+        camPos.y += 0.12;
+        this.selectedFaceYaw = this.reducedMotion ? 0 : Math.atan2(camPos.x - p.x, camPos.z - p.z);
         if (!this.reducedMotion) {
           this.cameraTween = {
-            pos: new THREE.Vector3(tx, ty + 0.42, tz + focusDist),
-            target: new THREE.Vector3(tx, ty, tz)
+            pos: camPos,
+            target: targetVec
           };
         }
       } else {

@@ -1,4 +1,41 @@
 import * as THREE from 'three';
+import { paintGouacheGrain } from './storybookStyle.js';
+import {
+  createMantisMaterials,
+  buildSculptedMantisHead,
+  buildSculptedMantisChest,
+  buildSculptedMantisThorax,
+  buildSculptedMantisAbdomen,
+  buildSculptedRaptorialArm,
+  createMantisWalkingLegAssets
+} from './mantisSculpt.js';
+import {
+  DAIRY_COW_DOME_SPECS,
+  createSolidBeveledTergiteGeometry,
+  createDairyCowMaterials,
+  createSpinyLegGeometries,
+  createCurvedSegmentedAntennaGeometry,
+  createSculptedUropodGeometry
+} from './pillbugSculpt.js';
+import {
+  createWatertightFullElytraGeometry,
+  createSculptedPronotumGeometry,
+  createSculptedBeetleUnderbody,
+  createBeetleWalkingLegAssets,
+  createStagBeetleMaterials,
+  buildSculptedStagHeadAndAntlers
+} from './beetleSculpt.js';
+import {
+  createSpiderMaterials,
+  buildSculptedSalticidProsoma,
+  buildSculptedSpiderSternum,
+  buildSculptedPeacockFan,
+  createSpiderWalkingLegAssets
+} from './spiderSculpt.js';
+import {
+  createMonarchMaterials,
+  buildSculptedMonarchBody
+} from './butterflySculpt.js';
 import {
   IKLeg,
   createShingledTergiteGeometry,
@@ -156,6 +193,8 @@ function createMonarchForewingTexture() {
     ctx.fill();
   });
 
+  paintGouacheGrain(ctx, size, { dabs: 95, speckles: 120, alpha: 0.05 });
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -254,6 +293,8 @@ function createMonarchHindwingTexture() {
     ctx.fill();
   }
 
+  paintGouacheGrain(ctx, size, { dabs: 95, speckles: 120, alpha: 0.05 });
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -334,36 +375,8 @@ export class DanausRig {
     this.worldGroup = new THREE.Group();
     this.root = this.worldGroup;
 
-    this.forewingTex = createMonarchForewingTexture();
-    this.hindwingTex = createMonarchHindwingTexture();
-    this.bodyTex = createMonarchBodyTexture();
+    this.monarchMats = createMonarchMaterials();
     this.geometriesToDispose = [];
-
-    this.forewingMat = new THREE.MeshStandardMaterial({
-      map: this.forewingTex,
-      roughness: 0.66,
-      metalness: 0.02,
-      side: THREE.DoubleSide
-    });
-    this.hindwingMat = new THREE.MeshStandardMaterial({
-      map: this.hindwingTex,
-      roughness: 0.68,
-      metalness: 0.02,
-      side: THREE.DoubleSide
-    });
-    this.bodyMat = new THREE.MeshStandardMaterial({
-      map: this.bodyTex,
-      roughness: 0.72
-    });
-    this.darkMat = new THREE.MeshStandardMaterial({
-      color: 0x161314,
-      roughness: 0.62
-    });
-    this.eyeMat = new THREE.MeshPhysicalMaterial({
-      color: 0x090707,
-      roughness: 0.06,
-      clearcoat: 1.0
-    });
 
     const groundY = sampleGroundY(x, z);
     const spawnY = THREE.MathUtils.clamp(
@@ -420,166 +433,13 @@ export class DanausRig {
   }
 
   _buildBody() {
-    this.bodyGroup = new THREE.Group();
-    this.bodyGroup.rotation.order = 'YXZ';
+    const built = buildSculptedMonarchBody(this.monarchMats, this.geometriesToDispose);
+    this.bodyGroup = built.bodyGroup;
+    this.foreWingPivots = built.foreWingPivots;
+    this.hindWingPivots = built.hindWingPivots;
+    this.antennae = built.antennae;
+    this.legs = built.legs;
     this.worldGroup.add(this.bodyGroup);
-
-    // Fuzzy spotted monarch thorax
-    const thoraxGeo = createLeafPlaceholderDisposeList(
-      this.geometriesToDispose,
-      new THREE.SphereGeometry(1, 16, 12)
-    );
-    const thorax = new THREE.Mesh(thoraxGeo, this.bodyMat);
-    thorax.scale.set(0.036, 0.04, 0.072);
-    thorax.position.set(0, 0, 0.015);
-    thorax.castShadow = true;
-    this.bodyGroup.add(thorax);
-
-    // Tapered segmented abdomen trailing behind (-Z)
-    const abdGeo = createLeafPlaceholderDisposeList(
-      this.geometriesToDispose,
-      new THREE.SphereGeometry(1, 16, 12)
-    );
-    const abd = new THREE.Mesh(abdGeo, this.bodyMat);
-    abd.scale.set(0.025, 0.027, 0.145);
-    abd.position.set(0, -0.008, -0.14);
-    abd.rotation.x = 0.08;
-    abd.castShadow = true;
-    this.bodyGroup.add(abd);
-
-    // Compact dark head with glossy eyes, coiled proboscis & curved clubbed antennae
-    const headGroup = new THREE.Group();
-    headGroup.position.set(0, 0.006, 0.095);
-    this.bodyGroup.add(headGroup);
-
-    const headMesh = new THREE.Mesh(
-      createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.SphereGeometry(0.024, 12, 10)),
-      this.bodyMat
-    );
-    headGroup.add(headMesh);
-
-    // Coiled watch-spring proboscis beneath head
-    const proboscis = new THREE.Mesh(
-      createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.TorusGeometry(0.012, 0.0025, 6, 14)),
-      this.darkMat
-    );
-    proboscis.rotation.y = Math.PI * 0.5;
-    proboscis.position.set(0, -0.018, 0.016);
-    headGroup.add(proboscis);
-
-    this.antennae = [];
-    for (const side of [-1, 1]) {
-      const eye = new THREE.Mesh(
-        createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.SphereGeometry(0.013, 10, 8)),
-        this.eyeMat
-      );
-      eye.position.set(side * 0.019, 0.004, 0.01);
-      headGroup.add(eye);
-
-      const antPivot = new THREE.Group();
-      antPivot.position.set(side * 0.009, 0.012, 0.012);
-      const stalk = new THREE.Mesh(
-        createLeafPlaceholderDisposeList(
-          this.geometriesToDispose,
-          new THREE.CylinderGeometry(0.002, 0.0028, 0.125, 6)
-        ),
-        this.darkMat
-      );
-      stalk.rotation.x = 0.66;
-      stalk.rotation.z = -side * 0.36;
-      stalk.position.set(side * 0.022, 0.048, 0.036);
-      antPivot.add(stalk);
-
-      const club = new THREE.Mesh(
-        createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.SphereGeometry(0.0052, 8, 6)),
-        this.darkMat
-      );
-      club.scale.set(0.9, 0.9, 1.7);
-      club.position.set(side * 0.044, 0.096, 0.072);
-      antPivot.add(club);
-
-      headGroup.add(antPivot);
-      this.antennae.push({ side, pivot: antPivot });
-    }
-
-    // 4 functional slender walking legs (Nymphalidae: Pairs II & III)
-    this.legs = [];
-    [
-      { z: 0.025, x: 0.022, spreadZ: 0.04 },
-      { z: -0.015, x: 0.024, spreadZ: -0.055 }
-    ].forEach((spec) => {
-      for (const side of [-1, 1]) {
-        const legPivot = new THREE.Group();
-        legPivot.position.set(side * spec.x, -0.022, spec.z);
-        const legMesh = new THREE.Mesh(
-          createLeafPlaceholderDisposeList(
-            this.geometriesToDispose,
-            new THREE.CylinderGeometry(0.002, 0.0032, 0.075, 5)
-          ),
-          this.darkMat
-        );
-        legMesh.position.set(side * 0.012, -0.034, spec.spreadZ * 0.3);
-        legMesh.rotation.z = side * 0.35;
-        legMesh.rotation.x = spec.spreadZ * 2.2;
-        legPivot.add(legMesh);
-        this.bodyGroup.add(legPivot);
-        this.legs.push({ side, pivot: legPivot });
-      }
-    });
-
-    // Sculpted Left & Right Forewings and Hindwings hinged cleanly at thorax
-    const foreContour = [
-      [0.015, 0.06],
-      [0.14, 0.145],
-      [0.29, 0.19],
-      [0.41, 0.178],
-      [0.435, 0.125],
-      [0.39, 0.035],
-      [0.33, -0.055],
-      [0.21, -0.09],
-      [0.02, -0.035]
-    ];
-    const hindContour = [
-      [0.015, 0.025],
-      [0.16, 0.048],
-      [0.285, 0.0],
-      [0.31, -0.105],
-      [0.255, -0.205],
-      [0.155, -0.24],
-      [0.055, -0.205],
-      [0.015, -0.11]
-    ];
-
-    this.foreWingPivots = [];
-    this.hindWingPivots = [];
-    for (const side of [-1, 1]) {
-      const fGeo = createLeafPlaceholderDisposeList(
-        this.geometriesToDispose,
-        createWingMeshGeometry(side, foreContour, 0.44, -0.09, 0.19)
-      );
-      const hGeo = createLeafPlaceholderDisposeList(
-        this.geometriesToDispose,
-        createWingMeshGeometry(side, hindContour, 0.315, -0.24, 0.05)
-      );
-
-      const fPivot = new THREE.Group();
-      fPivot.rotation.order = 'ZYX';
-      fPivot.position.set(side * 0.022, 0.028, 0.035);
-      const fMesh = new THREE.Mesh(fGeo, this.forewingMat);
-      fMesh.castShadow = true;
-      fPivot.add(fMesh);
-      this.bodyGroup.add(fPivot);
-      this.foreWingPivots.push({ side, pivot: fPivot });
-
-      const hPivot = new THREE.Group();
-      hPivot.rotation.order = 'ZYX';
-      hPivot.position.set(side * 0.02, 0.021, -0.008);
-      const hMesh = new THREE.Mesh(hGeo, this.hindwingMat);
-      hMesh.castShadow = true;
-      hPivot.add(hMesh);
-      this.bodyGroup.add(hPivot);
-      this.hindWingPivots.push({ side, pivot: hPivot });
-    }
   }
 
   _syncPose(wingAngle = 0.25) {
@@ -773,9 +633,7 @@ export class DanausRig {
 
   dispose(scene) {
     scene.remove(this.worldGroup);
-    this.forewingTex.dispose();
-    this.hindwingTex.dispose();
-    this.bodyTex.dispose();
+    this.monarchMats.dispose();
     this.geometriesToDispose.forEach((g) => g.dispose());
   }
 }
@@ -799,7 +657,7 @@ function createDairyCowCarapaceMaps(variantIdx = 0) {
   roughCanvas.width = size;
   roughCanvas.height = size;
   const rctx = roughCanvas.getContext('2d');
-  rctx.fillStyle = '#555555';
+  rctx.fillStyle = '#bcbcbc';
   rctx.fillRect(0, 0, size, size);
 
   const map = new THREE.CanvasTexture(diffCanvas);
@@ -810,16 +668,17 @@ function createDairyCowCarapaceMaps(variantIdx = 0) {
 
 function canvasForDairy(diffCanvas, size, variantIdx) {
   const ctx = diffCanvas.getContext('2d');
+  // Warm parchment-cream gouache base matching the illustrated vivarium palette
   const grad = ctx.createLinearGradient(0, 0, size, 0);
-  grad.addColorStop(0.0, '#fbf8ef');
-  grad.addColorStop(0.15, '#f6f3ea');
-  grad.addColorStop(0.5, '#efece2');
-  grad.addColorStop(0.85, '#f6f3ea');
-  grad.addColorStop(1.0, '#fbf8ef');
+  grad.addColorStop(0.0, '#f1e5cb');
+  grad.addColorStop(0.18, '#ece0c4');
+  grad.addColorStop(0.5, '#e4d5b7');
+  grad.addColorStop(0.82, '#ece0c4');
+  grad.addColorStop(1.0, '#f1e5cb');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
-  // Each tergite plate is ~3.2x wider (u/X) than long (v/Y), so vertical radii are 3.2x wider!
+  // Organic hand-painted charcoal-umber cow blotches (layered soft irregular shapes)
   const patchSets = [
     [
       [62, 118, 28, 92, 0.08],
@@ -837,15 +696,38 @@ function canvasForDairy(diffCanvas, size, variantIdx) {
     ]
   ];
   const patches = patchSets[variantIdx % patchSets.length];
-  ctx.fillStyle = '#18171c';
-  patches.forEach(([x, y, rx, ry, rot]) => {
+  patches.forEach(([x, y, rx, ry, rot], pIdx) => {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
+    // Soft feathered outer wash
+    ctx.fillStyle = 'rgba(48, 38, 31, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx * 1.12, ry * 1.07, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Main irregular painted blotch composed from slightly offset lobes
+    ctx.fillStyle = '#29221d';
     ctx.beginPath();
     ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
+    const s = pIdx % 2 === 0 ? 1 : -1;
+    ctx.beginPath();
+    ctx.ellipse(s * rx * 0.34, -ry * 0.24, rx * 0.62, ry * 0.56, s * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(-s * rx * 0.28, ry * 0.3, rx * 0.58, ry * 0.48, -s * 0.12, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
+  });
+
+  // Hand-painted gouache tooth + warm-umber ink seam along rear plate lip (v ≈ 0)
+  paintGouacheGrain(ctx, size, {
+    dabs: 95,
+    speckles: 135,
+    alpha: 0.072,
+    edgeInkTop: true,
+    inkAlpha: 0.62,
+    inkWidth: 5
   });
   return ctx;
 }
@@ -858,24 +740,16 @@ export class PorcellioRig {
     this.worldGroup = new THREE.Group();
     this.root = this.worldGroup;
 
-    // Distinct spotted plate maps so segments look authentically variegated
-    this.plateMaps = [0, 1, 2].map((idx) => createDairyCowCarapaceMaps(idx));
-    this.plateMats = this.plateMaps.map(
-      (maps) =>
-        new THREE.MeshPhysicalMaterial({
-          map: maps.map,
-          roughnessMap: maps.roughnessMap,
-          roughness: 0.24,
-          metalness: 0.02,
-          clearcoat: 0.72,
-          clearcoatRoughness: 0.18,
-          side: THREE.DoubleSide
-        })
-    );
-    this.legMat = new THREE.MeshStandardMaterial({ color: 0xe9e2d0, roughness: 0.44 });
-    this.jointMat = new THREE.MeshStandardMaterial({ color: 0xd5ccb6, roughness: 0.48 });
-    this.footMat = new THREE.MeshStandardMaterial({ color: 0xbab09a, roughness: 0.52 });
-    this.eyeMat = new THREE.MeshPhysicalMaterial({ color: 0x0a0909, roughness: 0.06, clearcoat: 1.0 });
+    // Distinct porcelain-cream sculpted spotted plate materials
+    this.dairyMats = createDairyCowMaterials();
+    this.plateMaps = [];
+    this.plateMats = this.dairyMats.plateMats;
+    this.legMat = this.dairyMats.legMat;
+    this.jointMat = this.dairyMats.jointMat;
+    this.footMat = this.dairyMats.footMat;
+    this.antennaMat = this.dairyMats.antennaMat;
+    this.antennaTipMat = this.dairyMats.antennaTipMat;
+    this.eyeMat = this.dairyMats.eyeMat;
 
     this.nodes = [];
     this.legs = [];
@@ -899,86 +773,70 @@ export class PorcellioRig {
   }
 
   _buildBody() {
+    const hs = DAIRY_COW_DOME_SPECS.head;
     const headPivot = new THREE.Group();
     headPivot.rotation.order = 'YXZ';
+
+    // Smooth sculpted solid porcelain-cream cephalon dome nested inside Pereonite 1
     const headGeo = createLeafPlaceholderDisposeList(
       this.geometriesToDispose,
-      createShingledTergiteGeometry(0.27, 0.105, 0.14, 0.016)
+      new THREE.SphereGeometry(1, 24, 16)
     );
-    const headPlate = new THREE.Mesh(headGeo, this.plateMats[0]);
-    headPlate.position.set(0, 0, -0.01);
-    headPlate.castShadow = true;
-    headPlate.receiveShadow = true;
-    headPivot.add(headPlate);
+    const headCap = new THREE.Mesh(headGeo, this.plateMats[0]);
+    headCap.scale.set(hs.w * 0.52, hs.h * 0.58, hs.l * 0.54);
+    headCap.position.set(0, 0.036, 0.02);
+    headCap.castShadow = true;
+    headCap.receiveShadow = true;
+    headPivot.add(headCap);
 
-    // Rounded anterior brow cap sealing the front cephalon cleanly
-    const browGeo = createLeafPlaceholderDisposeList(
+    // Glossy jet-black lateral compound eyes seated cleanly on the cheeks
+    const eyeGeo = createLeafPlaceholderDisposeList(
       this.geometriesToDispose,
-      new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5)
+      new THREE.SphereGeometry(0.022, 12, 12)
     );
-    const browCap = new THREE.Mesh(browGeo, this.plateMats[0]);
-    browCap.scale.set(0.132, 0.095, 0.082);
-    browCap.position.set(0, 0.002, 0.036);
-    browCap.castShadow = true;
-    browCap.receiveShadow = true;
-    headPivot.add(browCap);
-
     for (const side of [-1, 1]) {
-      const eye = new THREE.Mesh(
-        createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.SphereGeometry(0.02, 8, 8)),
-        this.eyeMat
-      );
-      eye.position.set(side * 0.108, 0.042, 0.058);
+      const eye = new THREE.Mesh(eyeGeo, this.eyeMat);
+      eye.position.set(side * 0.112, 0.042, 0.056);
+      eye.scale.set(0.88, 1.0, 1.08);
       headPivot.add(eye);
     }
 
+    // Curved ringed cream antennae seated directly inside cephalon sockets (no floating gap)
     const socketGeo = createLeafPlaceholderDisposeList(
       this.geometriesToDispose,
-      new THREE.SphereGeometry(0.0095, 7, 7)
+      new THREE.SphereGeometry(0.011, 8, 8)
     );
-    const elbowGeo = createLeafPlaceholderDisposeList(
+    const scapeGeo = createLeafPlaceholderDisposeList(
       this.geometriesToDispose,
-      new THREE.SphereGeometry(0.0065, 6, 6)
+      createCurvedSegmentedAntennaGeometry(0.072, 0.0095, 0.007, 0.011, 0.0)
     );
-    const seg1Geo = createLeafPlaceholderDisposeList(
+    const flagGeo = createLeafPlaceholderDisposeList(
       this.geometriesToDispose,
-      new THREE.CylinderGeometry(0.0052, 0.0085, 0.08, 6)
+      createCurvedSegmentedAntennaGeometry(0.105, 0.007, 0.0038, 0.007, 0.0)
     );
-    seg1Geo.translate(0, 0.04, 0);
-    const seg2Geo = createLeafPlaceholderDisposeList(
-      this.geometriesToDispose,
-      new THREE.CylinderGeometry(0.0024, 0.0052, 0.11, 6)
-    );
-    seg2Geo.translate(0, 0.055, 0);
 
     this.antennae = [];
     for (const side of [-1, 1]) {
       const basePivot = new THREE.Group();
-      basePivot.position.set(side * 0.05, 0.022, 0.072);
+      basePivot.position.set(side * 0.056, 0.022, 0.072);
 
-      const socket = new THREE.Mesh(socketGeo, this.legMat);
+      const socket = new THREE.Mesh(socketGeo, this.antennaMat);
       basePivot.add(socket);
 
-      const seg1 = new THREE.Mesh(seg1Geo, this.legMat);
-      seg1.rotation.order = 'YXZ';
-      seg1.rotation.x = Math.PI * 0.44;
-      seg1.rotation.y = side * 0.36;
-      seg1.castShadow = true;
-      basePivot.add(seg1);
+      const scape = new THREE.Mesh(scapeGeo, this.antennaMat);
+      scape.rotation.y = side * 0.38;
+      scape.rotation.x = 0.06;
+      scape.castShadow = true;
+      basePivot.add(scape);
 
-      const elbowPos = new THREE.Vector3(0, 0.08, 0).applyEuler(seg1.rotation);
       const flagPivot = new THREE.Group();
-      flagPivot.position.copy(elbowPos);
+      flagPivot.position.set(side * 0.026, 0.004, 0.064);
 
-      const elbowBead = new THREE.Mesh(elbowGeo, this.legMat);
-      flagPivot.add(elbowBead);
-
-      const seg2 = new THREE.Mesh(seg2Geo, this.footMat);
-      seg2.rotation.order = 'YXZ';
-      seg2.rotation.x = Math.PI * 0.56;
-      seg2.rotation.y = side * 0.44;
-      seg2.castShadow = true;
-      flagPivot.add(seg2);
+      const flag = new THREE.Mesh(flagGeo, this.antennaTipMat);
+      flag.rotation.y = side * 0.24;
+      flag.rotation.x = 0.28;
+      flag.castShadow = true;
+      flagPivot.add(flag);
 
       basePivot.add(flagPivot);
       headPivot.add(basePivot);
@@ -986,36 +844,35 @@ export class PorcellioRig {
     }
 
     this.worldGroup.add(headPivot);
-    this.nodes.push({ mesh: headPivot, spacing: 0, rideHeight: 0.058, pos: new THREE.Vector3(), yaw: this.yaw });
+    this.nodes.push({ mesh: headPivot, spacing: 0, rideHeight: hs.rideHeight, pos: new THREE.Vector3(), yaw: this.yaw });
 
-    const pereonSpecs = [
-      { w: 0.335, h: 0.125, l: 0.124, flare: 0.032, spacing: 0.066, frontSweep: 0.03 },
-      { w: 0.375, h: 0.138, l: 0.124, flare: 0.036, spacing: 0.068 },
-      { w: 0.395, h: 0.144, l: 0.124, flare: 0.038, spacing: 0.07 },
-      { w: 0.398, h: 0.146, l: 0.124, flare: 0.038, spacing: 0.07 },
-      { w: 0.386, h: 0.14, l: 0.122, flare: 0.036, spacing: 0.068 },
-      { w: 0.36, h: 0.132, l: 0.118, flare: 0.032, spacing: 0.064 },
-      { w: 0.326, h: 0.122, l: 0.114, flare: 0.028, spacing: 0.062 }
-    ];
+    // Shared sculpted spiny cream IKLeg geometries
+    const spinyLegGeos = createSpinyLegGeometries(0.01);
+    this.geometriesToDispose.push(
+      spinyLegGeos.femurGeo,
+      spinyLegGeos.tibiaGeo,
+      spinyLegGeos.jointGeo,
+      spinyLegGeos.footGeo
+    );
 
-    pereonSpecs.forEach((p, idx) => {
+    DAIRY_COW_DOME_SPECS.pereonites.forEach((p, idx) => {
       const geo = createLeafPlaceholderDisposeList(
         this.geometriesToDispose,
-        createShingledTergiteGeometry(p.w, p.h, p.l, p.flare, { frontSweep: p.frontSweep || 0 })
+        createSolidBeveledTergiteGeometry(p)
       );
       const mesh = new THREE.Mesh(geo, this.plateMats[(idx + 1) % 3]);
       mesh.rotation.order = 'YXZ';
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       this.worldGroup.add(mesh);
-      this.nodes.push({ mesh, spacing: p.spacing, rideHeight: 0.06, pos: new THREE.Vector3(), yaw: this.yaw });
+      this.nodes.push({ mesh, spacing: p.spacing, rideHeight: p.rideHeight, pos: new THREE.Vector3(), yaw: this.yaw });
 
       const pair = [];
       for (const side of [-1, 1]) {
         const leg = new IKLeg({
-          hipLocal: new THREE.Vector3(side * (p.w * 0.28), 0.01, 0),
-          restFootLocal: new THREE.Vector3(side * (p.w * 0.5), -0.06, 0.012),
-          poleLocal: new THREE.Vector3(side * 0.88, 0.72, 0.08),
+          hipLocal: new THREE.Vector3(side * (p.w * 0.3), 0.004, 0),
+          restFootLocal: new THREE.Vector3(side * (p.w * 0.54), -p.rideHeight, 0.01),
+          poleLocal: new THREE.Vector3(side * 0.9, 0.64, 0.04),
           femurLen: 0.08,
           tibiaLen: 0.09,
           stepHeight: 0.032,
@@ -1023,7 +880,8 @@ export class PorcellioRig {
           legMat: this.legMat,
           jointMat: this.jointMat,
           footMat: this.footMat,
-          thickness: 0.008
+          thickness: 0.01,
+          customGeometries: spinyLegGeos
         });
         this.worldGroup.add(leg.group);
         this.legs.push(leg);
@@ -1032,19 +890,20 @@ export class PorcellioRig {
       this.legPairs.push({ idx, pair });
     });
 
-    // 5 narrower pleonites + prominent twin spear-like rear uropods
-    const pleonSpecs = [
-      { w: 0.268, h: 0.102, l: 0.084, flare: 0.022, spacing: 0.048 },
-      { w: 0.236, h: 0.092, l: 0.078, flare: 0.02, spacing: 0.044 },
-      { w: 0.202, h: 0.08, l: 0.072, flare: 0.018, spacing: 0.04 },
-      { w: 0.166, h: 0.068, l: 0.066, flare: 0.014, spacing: 0.036 },
-      { w: 0.128, h: 0.052, l: 0.07, flare: 0.01, spacing: 0.036, isTelson: true }
-    ];
+    // 5 narrower sculpted pleonites + rounded tail cap + twin curved spear uropods
+    const uGeo = createLeafPlaceholderDisposeList(
+      this.geometriesToDispose,
+      createSculptedUropodGeometry(0.088)
+    );
+    const tailCapGeo = createLeafPlaceholderDisposeList(
+      this.geometriesToDispose,
+      new THREE.SphereGeometry(1, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)
+    );
 
-    pleonSpecs.forEach((p, idx) => {
+    DAIRY_COW_DOME_SPECS.pleonites.forEach((p, idx) => {
       const geo = createLeafPlaceholderDisposeList(
         this.geometriesToDispose,
-        createShingledTergiteGeometry(p.w, p.h, p.l, p.flare)
+        createSolidBeveledTergiteGeometry(p)
       );
       const mesh = new THREE.Mesh(geo, this.plateMats[(idx + 2) % 3]);
       mesh.rotation.order = 'YXZ';
@@ -1052,22 +911,23 @@ export class PorcellioRig {
       mesh.receiveShadow = true;
 
       if (p.isTelson) {
-        const uGeo = createLeafPlaceholderDisposeList(
-          this.geometriesToDispose,
-          new THREE.ConeGeometry(0.013, 0.082, 7)
-        );
+        const tailCap = new THREE.Mesh(tailCapGeo, this.plateMats[0]);
+        tailCap.scale.set(0.064, 0.046, 0.046);
+        tailCap.position.set(0, 0, -0.016);
+        tailCap.castShadow = true;
+        mesh.add(tailCap);
+
         for (const side of [-1, 1]) {
           const uropod = new THREE.Mesh(uGeo, this.legMat);
-          uropod.rotation.x = -Math.PI * 0.52;
-          uropod.rotation.z = side * 0.24;
-          uropod.position.set(side * 0.038, 0.008, -0.062);
+          uropod.rotation.y = -side * 0.22;
+          uropod.position.set(side * 0.036, 0.01, -0.028);
           uropod.castShadow = true;
           mesh.add(uropod);
         }
       }
 
       this.worldGroup.add(mesh);
-      this.nodes.push({ mesh, spacing: p.spacing, rideHeight: 0.054, pos: new THREE.Vector3(), yaw: this.yaw });
+      this.nodes.push({ mesh, spacing: p.spacing, rideHeight: p.rideHeight, pos: new THREE.Vector3(), yaw: this.yaw });
     });
   }
 
@@ -1190,10 +1050,7 @@ export class PorcellioRig {
 
   dispose(scene) {
     scene.remove(this.worldGroup);
-    this.plateMaps.forEach((m) => {
-      m.map.dispose();
-      m.roughnessMap.dispose();
-    });
+    this.dairyMats.dispose();
     this.geometriesToDispose.forEach((g) => g.dispose());
   }
 }
@@ -1237,6 +1094,8 @@ function createStagElytraTexture() {
   ctx.closePath();
   ctx.fill();
 
+  paintGouacheGrain(ctx, size, { dabs: 90, speckles: 120, alpha: 0.065 });
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -1250,32 +1109,14 @@ export class LucanusRig {
     this.worldGroup = new THREE.Group();
     this.root = this.worldGroup;
 
-    this.elytraTex = createStagElytraTexture();
+    this.beetleMats = createStagBeetleMaterials();
     this.geometriesToDispose = [];
-
-    this.elytraMat = new THREE.MeshPhysicalMaterial({
-      map: this.elytraTex,
-      roughness: 0.22,
-      metalness: 0.04,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.14,
-      envMapIntensity: 0.85
-    });
-    this.thoraxMat = new THREE.MeshPhysicalMaterial({
-      color: 0x201513,
-      roughness: 0.34,
-      clearcoat: 0.45,
-      clearcoatRoughness: 0.24
-    });
-    this.antlerMat = new THREE.MeshPhysicalMaterial({
-      color: 0x6b1d12,
-      roughness: 0.2,
-      clearcoat: 0.78,
-      clearcoatRoughness: 0.15
-    });
-    this.legMat = new THREE.MeshStandardMaterial({ color: 0x2c1410, roughness: 0.38 });
-    this.footMat = new THREE.MeshStandardMaterial({ color: 0x1a0c09, roughness: 0.44 });
-    this.eyeMat = new THREE.MeshPhysicalMaterial({ color: 0x090707, roughness: 0.05, clearcoat: 1.0 });
+    this.elytraMat = this.beetleMats.elytraMat;
+    this.thoraxMat = this.beetleMats.thoraxMat;
+    this.antlerMat = this.beetleMats.antlerMat;
+    this.legMat = this.beetleMats.legMat;
+    this.footMat = this.beetleMats.footMat;
+    this.eyeMat = this.beetleMats.eyeMat;
 
     this.pos = new THREE.Vector3(x, sampleGroundY(x, z), z);
     this.yaw = rotationY || 0;
@@ -1300,10 +1141,16 @@ export class LucanusRig {
     this.bodyGroup.rotation.order = 'YXZ';
     this.worldGroup.add(this.bodyGroup);
 
-    // Elongated mahogany chestnut elytra abdomen dome facing +Z
+    const legSpecs = [
+      { zHip: 0.145, zRest: 0.26, xHip: 0.115, xRest: 0.285, poleZ: 0.45, yHip: 0.072 },
+      { zHip: 0.005, zRest: 0.01, xHip: 0.12, xRest: 0.305, poleZ: 0.02, yHip: 0.072 },
+      { zHip: -0.14, zRest: -0.27, xHip: 0.11, xRest: 0.285, poleZ: -0.48, yHip: 0.072 }
+    ];
+
+    // Watertight double-walled mahogany-chestnut elytra dome facing +Z
     const elytraGeo = createLeafPlaceholderDisposeList(
       this.geometriesToDispose,
-      createPlanarTopDomeGeometry(0.175, 0.13, 0.285)
+      createWatertightFullElytraGeometry({ rx: 0.175, ry: 0.132, rz: 0.285, thickness: 0.012 })
     );
     const elytra = new THREE.Mesh(elytraGeo, this.elytraMat);
     elytra.position.set(0, 0.075, -0.09);
@@ -1311,147 +1158,47 @@ export class LucanusRig {
     elytra.receiveShadow = true;
     this.bodyGroup.add(elytra);
 
-    const belly = new THREE.Mesh(
-      createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.SphereGeometry(1, 14, 10)),
-      this.thoraxMat
+    // Solid sculpted sternum + abdomen underbody with 6 rounded coxal hip sockets
+    const underbody = createSculptedBeetleUnderbody(
+      legSpecs,
+      { rx: 0.155, ry: 0.056, rz: 0.255, yCenter: 0.072, zCenter: -0.078 },
+      this.thoraxMat,
+      this.legMat,
+      this.geometriesToDispose
     );
-    belly.scale.set(0.15, 0.045, 0.25);
-    belly.position.set(0, 0.072, -0.085);
-    belly.castShadow = true;
-    this.bodyGroup.add(belly);
+    this.bodyGroup.add(underbody);
 
-    // Broad dark brown-black pronotum shield hinged at waist (+Z)
+    // Sculpted broad dark brown-black pronotum shield hinged at waist (+Z)
     this.pronotumGroup = new THREE.Group();
     this.pronotumGroup.position.set(0, 0.095, 0.14);
     this.bodyGroup.add(this.pronotumGroup);
 
-    const pronotum = new THREE.Mesh(
-      createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.SphereGeometry(1, 18, 12)),
-      this.thoraxMat
+    const pronotumGeo = createLeafPlaceholderDisposeList(
+      this.geometriesToDispose,
+      createSculptedPronotumGeometry({ rx: 0.178, ry: 0.092, rz: 0.108, isStag: true })
     );
-    pronotum.scale.set(0.175, 0.082, 0.105);
+    const pronotum = new THREE.Mesh(pronotumGeo, this.thoraxMat);
     pronotum.position.set(0, 0.005, 0.06);
     pronotum.castShadow = true;
+    pronotum.receiveShadow = true;
     this.pronotumGroup.add(pronotum);
 
-    // Shielded rectangular male stag head
-    this.headGroup = new THREE.Group();
+    // Sculpted crested male stag head, lamellate fan antennae & tapered forked antler mandibles
+    const headBuilt = buildSculptedStagHeadAndAntlers(this.beetleMats, this.geometriesToDispose);
+    this.headGroup = headBuilt.headGroup;
     this.headGroup.position.set(0, 0.006, 0.145);
     this.pronotumGroup.add(this.headGroup);
+    this.antennae = headBuilt.antennae;
+    this.mandibles = headBuilt.mandibles;
 
-    const headMesh = new THREE.Mesh(
-      createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.SphereGeometry(1, 16, 10)),
-      this.thoraxMat
-    );
-    headMesh.scale.set(0.142, 0.066, 0.078);
-    headMesh.position.set(0, 0.005, 0.032);
-    headMesh.castShadow = true;
-    this.headGroup.add(headMesh);
+    // EXACTLY 6 sturdy sculpted digging thoracic IK legs
+    const legAssets = createBeetleWalkingLegAssets(0.0125, { isStag: true });
+    this.geometriesToDispose.push(legAssets.femurGeo, legAssets.tibiaGeo, legAssets.jointGeo, legAssets.footGeo);
 
-    // Glossy eyes + elbowed lamellate antennae
-    this.antennae = [];
-    for (const side of [-1, 1]) {
-      const eye = new THREE.Mesh(
-        createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.SphereGeometry(0.017, 8, 8)),
-        this.eyeMat
-      );
-      eye.position.set(side * 0.12, 0.004, 0.045);
-      this.headGroup.add(eye);
-
-      const antPivot = new THREE.Group();
-      antPivot.position.set(side * 0.092, -0.008, 0.068);
-      const scape = new THREE.Mesh(
-        createLeafPlaceholderDisposeList(
-          this.geometriesToDispose,
-          new THREE.CylinderGeometry(0.004, 0.005, 0.065, 6)
-        ),
-        this.legMat
-      );
-      scape.rotation.z = -side * 1.15;
-      scape.rotation.x = 0.35;
-      scape.position.set(side * 0.028, 0, 0.015);
-      antPivot.add(scape);
-
-      const funicle = new THREE.Mesh(
-        createLeafPlaceholderDisposeList(
-          this.geometriesToDispose,
-          new THREE.CylinderGeometry(0.0035, 0.004, 0.055, 6)
-        ),
-        this.legMat
-      );
-      funicle.rotation.x = Math.PI * 0.48;
-      funicle.position.set(side * 0.055, 0.004, 0.048);
-      antPivot.add(funicle);
-
-      // 4 tiny comb-like lamellae plates at tip
-      const clubGeo = createLeafPlaceholderDisposeList(
-        this.geometriesToDispose,
-        new THREE.BoxGeometry(0.016, 0.004, 0.007)
-      );
-      for (let k = 0; k < 4; k++) {
-        const blade = new THREE.Mesh(clubGeo, this.antlerMat);
-        blade.position.set(side * (0.064 + (side > 0 ? k : -k) * 0.001), 0.006, 0.068 + k * 0.007);
-        antPivot.add(blade);
-      }
-      this.headGroup.add(antPivot);
-      this.antennae.push({ side, pivot: antPivot });
-    }
-
-    // Iconic Male Antler Mandibles with graceful curve, inner median tooth & forked apex
-    this.mandibles = [];
-    for (const side of [-1, 1]) {
-      const mPivot = new THREE.Group();
-      mPivot.position.set(side * 0.068, -0.004, 0.082);
-
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(side * 0.042, 0.008, 0.085),
-        new THREE.Vector3(side * 0.058, 0.022, 0.175),
-        new THREE.Vector3(side * 0.018, 0.03, 0.255)
-      ]);
-      const mainGeo = createLeafPlaceholderDisposeList(
-        this.geometriesToDispose,
-        new THREE.TubeGeometry(curve, 14, 0.016, 8, false)
-      );
-      const mainBeam = new THREE.Mesh(mainGeo, this.antlerMat);
-      mainBeam.castShadow = true;
-      mPivot.add(mainBeam);
-
-      // Forked upper & inner tips
-      const forkGeo = createLeafPlaceholderDisposeList(
-        this.geometriesToDispose,
-        new THREE.ConeGeometry(0.011, 0.055, 7)
-      );
-      const upperTip = new THREE.Mesh(forkGeo, this.antlerMat);
-      upperTip.rotation.x = 0.85;
-      upperTip.rotation.z = side * 0.45;
-      upperTip.position.set(side * 0.008, 0.042, 0.268);
-      mPivot.add(upperTip);
-
-      // Prominent inner median wrestling tooth
-      const tooth = new THREE.Mesh(
-        createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.ConeGeometry(0.009, 0.036, 7)),
-        this.antlerMat
-      );
-      tooth.rotation.z = side * Math.PI * 0.48;
-      tooth.rotation.y = side * 0.2;
-      tooth.position.set(side * 0.032, 0.022, 0.165);
-      mPivot.add(tooth);
-
-      this.headGroup.add(mPivot);
-      this.mandibles.push({ side, pivot: mPivot });
-    }
-
-    // EXACTLY 6 sturdy dark burgundy thoracic IK legs
-    const legSpecs = [
-      { zHip: 0.145, zRest: 0.26, xHip: 0.115, xRest: 0.285, poleZ: 0.45 },
-      { zHip: 0.005, zRest: 0.01, xHip: 0.12, xRest: 0.305, poleZ: 0.02 },
-      { zHip: -0.14, zRest: -0.27, xHip: 0.11, xRest: 0.285, poleZ: -0.48 }
-    ];
     legSpecs.forEach((ps) => {
       for (const side of [-1, 1]) {
         const leg = new IKLeg({
-          hipLocal: new THREE.Vector3(side * ps.xHip, 0.072, ps.zHip),
+          hipLocal: new THREE.Vector3(side * ps.xHip, ps.yHip, ps.zHip),
           restFootLocal: new THREE.Vector3(side * ps.xRest, -0.025, ps.zRest),
           poleLocal: new THREE.Vector3(side * 0.85, 0.9, ps.poleZ),
           femurLen: 0.135,
@@ -1461,7 +1208,8 @@ export class LucanusRig {
           legMat: this.legMat,
           jointMat: this.legMat,
           footMat: this.footMat,
-          thickness: 0.0105
+          thickness: 0.0125,
+          customGeometries: legAssets
         });
         this.worldGroup.add(leg.group);
         this.legs.push(leg);
@@ -1578,7 +1326,7 @@ export class LucanusRig {
 
   dispose(scene) {
     scene.remove(this.worldGroup);
-    this.elytraTex.dispose();
+    this.beetleMats.dispose();
     this.geometriesToDispose.forEach((g) => g.dispose());
   }
 }
@@ -1616,6 +1364,8 @@ function createGhostMantisTexture() {
     ctx.stroke();
   }
 
+  paintGouacheGrain(ctx, size, { dabs: 95, speckles: 140, alpha: 0.08 });
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -1629,28 +1379,13 @@ export class PhyllocraniaRig {
     this.worldGroup = new THREE.Group();
     this.root = this.worldGroup;
 
-    this.leafTex = createGhostMantisTexture();
     this.geometriesToDispose = [];
-
-    this.leafMat = new THREE.MeshStandardMaterial({
-      map: this.leafTex,
-      roughness: 0.72,
-      side: THREE.DoubleSide
-    });
-    this.darkBarkMat = new THREE.MeshStandardMaterial({
-      color: 0x331f14,
-      roughness: 0.7
-    });
-    this.tanLeafMat = new THREE.MeshStandardMaterial({
-      color: 0x7b5234,
-      roughness: 0.68,
-      side: THREE.DoubleSide
-    });
-    this.eyeMat = new THREE.MeshPhysicalMaterial({
-      color: 0x26150c,
-      roughness: 0.14,
-      clearcoat: 0.9
-    });
+    this.mantisMats = createMantisMaterials('ghost');
+    this.leafTex = this.mantisMats.leafTex;
+    this.leafMat = this.mantisMats.primaryMat;
+    this.darkBarkMat = this.mantisMats.coreMat;
+    this.tanLeafMat = this.mantisMats.accentMat;
+    this.eyeMat = this.mantisMats.eyeMat;
 
     this.pos = new THREE.Vector3(x, sampleGroundY(x, z), z);
     this.yaw = rotationY || 0;
@@ -1675,167 +1410,45 @@ export class PhyllocraniaRig {
     this.bodyGroup.rotation.order = 'YXZ';
     this.worldGroup.add(this.bodyGroup);
 
-    // Jagged withered-leaf flattened abdomen
-    this.abdomenPivot = new THREE.Group();
+    // Solid mesothorax + metathorax chest core with 4 coxal hip sockets
+    this.chestGroup = buildSculptedMantisChest('ghost', this.mantisMats, this.geometriesToDispose);
+    this.bodyGroup.add(this.chestGroup);
+
+    // Sculpted 6-segment scalloped withered-leaf abdomen with wing-pads & curled tip
+    this.abdomenPivot = buildSculptedMantisAbdomen('ghost', this.mantisMats, this.geometriesToDispose);
     this.abdomenPivot.position.set(0, 0.15, -0.02);
     this.abdomenPivot.rotation.x = -0.28;
     this.bodyGroup.add(this.abdomenPivot);
 
-    const abdShape = new THREE.Shape();
-    abdShape.moveTo(0, 0.02);
-    abdShape.lineTo(0.085, -0.06);
-    abdShape.lineTo(0.115, -0.14);
-    abdShape.lineTo(0.088, -0.23);
-    abdShape.lineTo(0.055, -0.32);
-    abdShape.lineTo(0, -0.37);
-    abdShape.lineTo(-0.055, -0.32);
-    abdShape.lineTo(-0.088, -0.23);
-    abdShape.lineTo(-0.115, -0.14);
-    abdShape.lineTo(-0.085, -0.06);
-    abdShape.closePath();
-
-    const abdGeo = createLeafPlaceholderDisposeList(
-      this.geometriesToDispose,
-      new THREE.ExtrudeGeometry(abdShape, { depth: 0.032, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01 })
-    );
-    abdGeo.rotateX(Math.PI * 0.5);
-    const abdMesh = new THREE.Mesh(abdGeo, this.leafMat);
-    abdMesh.position.set(0, 0.015, 0);
-    abdMesh.castShadow = true;
-    this.abdomenPivot.add(abdMesh);
-
-    // Upright prothorax with ruffled lateral dead-leaf shield flanges
-    this.thoraxPivot = new THREE.Group();
+    // Sculpted prothorax with 3D thick-beveled wavy dead-leaf shield flanges
+    this.thoraxPivot = buildSculptedMantisThorax('ghost', this.mantisMats, this.geometriesToDispose);
     this.thoraxPivot.position.set(0, 0.148, 0.015);
     this.thoraxPivot.rotation.x = 0.58;
     this.bodyGroup.add(this.thoraxPivot);
 
-    const prothorax = new THREE.Mesh(
-      createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.CapsuleGeometry(0.022, 0.22, 5, 8)),
-      this.darkBarkMat
-    );
-    prothorax.position.set(0, 0.125, 0);
-    prothorax.castShadow = true;
-    this.thoraxPivot.add(prothorax);
-
-    // Flared leaf flange collar along prothorax sides
-    const flangeShape = new THREE.Shape();
-    flangeShape.moveTo(0, 0.02);
-    flangeShape.lineTo(0.068, 0.065);
-    flangeShape.lineTo(0.052, 0.14);
-    flangeShape.lineTo(0.072, 0.19);
-    flangeShape.lineTo(0, 0.22);
-    flangeShape.lineTo(-0.072, 0.19);
-    flangeShape.lineTo(-0.052, 0.14);
-    flangeShape.lineTo(-0.068, 0.065);
-    flangeShape.closePath();
-    const flangeGeo = createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.ShapeGeometry(flangeShape));
-    const flangeMesh = new THREE.Mesh(flangeGeo, this.tanLeafMat);
-    flangeMesh.position.set(0, 0.015, -0.005);
-    flangeMesh.castShadow = true;
-    this.thoraxPivot.add(flangeMesh);
-
-    // Iconic asymmetrical crooked leaf-crown head (corona)
-    this.headPivot = new THREE.Group();
+    // Sculpted heart-triangular head with pseudopupil eyes, 3D crooked leaf crown & curved antennae
+    const headBuilt = buildSculptedMantisHead('ghost', this.mantisMats, this.geometriesToDispose);
+    this.headPivot = headBuilt.headPivot;
     this.headPivot.position.set(0, 0.255, 0.01);
     this.headPivot.rotation.x = -0.52;
     this.thoraxPivot.add(this.headPivot);
 
-    const headCore = new THREE.Mesh(
-      createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.ConeGeometry(0.044, 0.078, 3)),
-      this.darkBarkMat
+    // 2 sculpted serrated raptorial forelegs
+    this.forelegs = [-1, 1].map((side) => {
+      const arm = buildSculptedRaptorialArm('ghost', side, this.mantisMats, this.geometriesToDispose);
+      this.thoraxPivot.add(arm.armPivot);
+      return arm;
+    });
+
+    // 4 curved walking IK legs adorned with true 3D cupped ragged dead-leaf lobes
+    const legAssets = createMantisWalkingLegAssets('ghost');
+    this.geometriesToDispose.push(
+      legAssets.femurGeo,
+      legAssets.tibiaGeo,
+      legAssets.jointGeo,
+      legAssets.footGeo,
+      legAssets.lobeGeo
     );
-    headCore.rotation.z = Math.PI;
-    headCore.rotation.y = Math.PI;
-    headCore.scale.set(1.2, 0.9, 0.72);
-    this.headPivot.add(headCore);
-
-    // Tall crooked asymmetrical crown above head
-    const crownShape = new THREE.Shape();
-    crownShape.moveTo(-0.022, 0);
-    crownShape.lineTo(-0.036, 0.055);
-    crownShape.lineTo(-0.012, 0.125);
-    crownShape.lineTo(0.014, 0.145);
-    crownShape.lineTo(0.032, 0.095);
-    crownShape.lineTo(0.022, 0);
-    crownShape.closePath();
-    const crownGeo = createLeafPlaceholderDisposeList(
-      this.geometriesToDispose,
-      new THREE.ExtrudeGeometry(crownShape, { depth: 0.012, bevelEnabled: false })
-    );
-    const corona = new THREE.Mesh(crownGeo, this.tanLeafMat);
-    corona.position.set(0, 0.025, -0.006);
-    corona.rotation.z = -0.14;
-    corona.castShadow = true;
-    this.headPivot.add(corona);
-
-    for (const side of [-1, 1]) {
-      const eye = new THREE.Mesh(
-        createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.SphereGeometry(0.022, 10, 8)),
-        this.eyeMat
-      );
-      eye.scale.set(1.0, 1.3, 0.9);
-      eye.position.set(side * 0.042, 0.018, 0.012);
-      this.headPivot.add(eye);
-
-      const ant = new THREE.Mesh(
-        createLeafPlaceholderDisposeList(
-          this.geometriesToDispose,
-          new THREE.CylinderGeometry(0.002, 0.0035, 0.145, 5)
-        ),
-        this.tanLeafMat
-      );
-      ant.rotation.x = 0.72;
-      ant.rotation.z = -side * 0.36;
-      ant.position.set(side * 0.028, 0.068, 0.042);
-      this.headPivot.add(ant);
-    }
-
-    // 2 Serrated raptorial forelegs
-    this.forelegs = [];
-    for (const side of [-1, 1]) {
-      const armPivot = new THREE.Group();
-      armPivot.position.set(side * 0.028, 0.2, 0.016);
-      const coxa = new THREE.Mesh(
-        createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.CapsuleGeometry(0.01, 0.105, 4, 8)),
-        this.darkBarkMat
-      );
-      coxa.rotation.x = 2.35;
-      coxa.rotation.z = -side * 0.16;
-      coxa.position.set(side * 0.014, -0.052, 0.046);
-      armPivot.add(coxa);
-
-      const femur = new THREE.Mesh(
-        createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.CapsuleGeometry(0.016, 0.115, 4, 8)),
-        this.tanLeafMat
-      );
-      femur.rotation.x = 0.65;
-      femur.position.set(side * 0.02, -0.065, 0.12);
-      femur.castShadow = true;
-      armPivot.add(femur);
-
-      const tibia = new THREE.Mesh(
-        createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.CapsuleGeometry(0.007, 0.092, 4, 6)),
-        this.darkBarkMat
-      );
-      tibia.rotation.x = 2.45;
-      tibia.position.set(side * 0.018, -0.072, 0.13);
-      armPivot.add(tibia);
-
-      this.thoraxPivot.add(armPivot);
-      this.forelegs.push({ side, armPivot });
-    }
-
-    // 4 walking IK legs adorned with ragged dark dried-leaf lobes
-    const lobeShape = new THREE.Shape();
-    lobeShape.moveTo(0, -0.42);
-    lobeShape.lineTo(0.042, -0.18);
-    lobeShape.lineTo(0.026, 0.04);
-    lobeShape.lineTo(0.048, 0.25);
-    lobeShape.lineTo(0, 0.44);
-    lobeShape.lineTo(-0.022, 0.12);
-    lobeShape.closePath();
-    const lobeGeo = createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.ShapeGeometry(lobeShape));
 
     [
       { zHip: 0.018, zRest: 0.15, xHip: 0.06, xRest: 0.235, poleZ: 0.35 },
@@ -1850,14 +1463,16 @@ export class PhyllocraniaRig {
           tibiaLen: 0.175,
           stepHeight: 0.05,
           stepDuration: 0.19,
-          legMat: this.darkBarkMat,
-          jointMat: this.tanLeafMat,
-          footMat: this.darkBarkMat,
-          thickness: 0.0075
+          legMat: this.mantisMats.legMat,
+          jointMat: this.mantisMats.jointMat,
+          footMat: this.mantisMats.footMat,
+          thickness: 0.0112,
+          customGeometries: legAssets
         });
-        const lobe = new THREE.Mesh(lobeGeo, this.tanLeafMat);
-        lobe.scale.set(side, 1, 1);
+        const lobe = new THREE.Mesh(legAssets.lobeGeo, this.mantisMats.primaryMat);
+        lobe.scale.set(side * 1.1, 1, 1);
         lobe.rotation.y = side * 0.4;
+        lobe.castShadow = true;
         leg.femurMesh.add(lobe);
         this.worldGroup.add(leg.group);
         this.legs.push(leg);
@@ -1945,6 +1560,8 @@ export class PhyllocraniaRig {
       f.armPivot.rotation.y = f.side * 0.62 * d;
       f.armPivot.rotation.z = -f.side * 0.36 * d;
       f.armPivot.rotation.x = -0.34 * d + Math.sin(elapsed * 2.5 + idx * 0.5 + this.phaseOffset) * 0.06;
+      if (f.femurPivot) f.femurPivot.rotation.x = THREE.MathUtils.lerp(-1.78, -1.35, d);
+      if (f.tibiaPivot) f.tibiaPivot.rotation.x = THREE.MathUtils.lerp(2.15, 1.55, d);
     });
 
     const diags = [
@@ -1977,7 +1594,7 @@ export class PhyllocraniaRig {
 
   dispose(scene) {
     scene.remove(this.worldGroup);
-    this.leafTex.dispose();
+    this.mantisMats.dispose();
     this.geometriesToDispose.forEach((g) => g.dispose());
   }
 }
@@ -2033,6 +1650,8 @@ function createPeacockFanTexture() {
     ctx.fill();
   }
 
+  paintGouacheGrain(ctx, size, { dabs: 95, speckles: 120, alpha: 0.055 });
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -2056,6 +1675,8 @@ function createPeacockProsomaTexture() {
   ctx.fillStyle = '#53b8d6';
   ctx.fillRect(cx - 6, 16, 12, size - 32);
 
+  paintGouacheGrain(ctx, size, { dabs: 75, speckles: 110, alpha: 0.065 });
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -2069,31 +1690,16 @@ export class MaratusRig {
     this.worldGroup = new THREE.Group();
     this.root = this.worldGroup;
 
-    this.fanTex = createPeacockFanTexture();
-    this.prosomaTex = createPeacockProsomaTexture();
+    this.spiderMats = createSpiderMaterials('peacock');
     this.geometriesToDispose = [];
-
-    this.prosomaMat = new THREE.MeshStandardMaterial({ map: this.prosomaTex, roughness: 0.68 });
-    this.fanMat = new THREE.MeshPhysicalMaterial({
-      map: this.fanTex,
-      roughness: 0.32,
-      metalness: 0.12,
-      clearcoat: 0.5,
-      side: THREE.DoubleSide
-    });
-    this.fanFlapMat = new THREE.MeshPhysicalMaterial({
-      color: 0x0ca8db,
-      emissive: 0x06253b,
-      emissiveIntensity: 0.25,
-      roughness: 0.28,
-      metalness: 0.18,
-      side: THREE.DoubleSide
-    });
-    this.eyeMat = new THREE.MeshPhysicalMaterial({ color: 0x060606, roughness: 0.04, clearcoat: 1.0 });
-    this.legMat = new THREE.MeshStandardMaterial({ color: 0x5c3c28, roughness: 0.56 });
-    this.bandMat = new THREE.MeshStandardMaterial({ color: 0xc2ab8e, roughness: 0.56 });
-    this.leg3Mat = new THREE.MeshStandardMaterial({ color: 0x161418, roughness: 0.5 });
-    this.whiteTipMat = new THREE.MeshStandardMaterial({ color: 0xfbf8f0, roughness: 0.35 });
+    this.prosomaMat = this.spiderMats.prosomaMat;
+    this.fanMat = this.spiderMats.fanMat;
+    this.fanFlapMat = this.spiderMats.fanFlapMat;
+    this.eyeMat = this.spiderMats.eyeMat;
+    this.legMat = this.spiderMats.legMat;
+    this.bandMat = this.spiderMats.bandMat;
+    this.leg3Mat = this.spiderMats.leg3Mat;
+    this.whiteTipMat = this.spiderMats.whiteTipMat;
 
     this.pos = new THREE.Vector3(x, sampleGroundY(x, z), z);
     this.yaw = rotationY || 0;
@@ -2120,107 +1726,45 @@ export class MaratusRig {
     this.bodyGroup.rotation.order = 'YXZ';
     this.worldGroup.add(this.bodyGroup);
 
-    // Compact striped prosoma facing strictly +Z
-    this.prosomaGroup = new THREE.Group();
+    const pairSpecs = [
+      { zHip: 0.095, zRest: 0.2, xHip: 0.076, xRest: 0.21, poleZ: 0.62, lenMul: 0.95, thick: 0.0095, isL3: false },
+      { zHip: 0.055, zRest: 0.095, xHip: 0.088, xRest: 0.235, poleZ: 0.22, lenMul: 0.92, thick: 0.009, isL3: false },
+      { zHip: 0.012, zRest: -0.015, xHip: 0.088, xRest: 0.285, poleZ: -0.05, lenMul: 1.48, thick: 0.0112, isL3: true },
+      { zHip: -0.032, zRest: -0.155, xHip: 0.078, xRest: 0.22, poleZ: -0.62, lenMul: 1.0, thick: 0.0095, isL3: false }
+    ];
+
+    // Solid sculpted sternum + rounded pedicel waist + 8 coxal hip sockets
+    this.bodyGroup.add(
+      buildSculptedSpiderSternum(pairSpecs, 'peacock', this.spiderMats, this.geometriesToDispose)
+    );
+
+    // Compact fiery-orange & cyan striped Salticid prosoma with 8 orbital-rimmed eyes & fluffy white pedipalps
+    const prosomaBuilt = buildSculptedSalticidProsoma('peacock', this.spiderMats, this.geometriesToDispose);
+    this.prosomaGroup = prosomaBuilt.prosomaGroup;
     this.prosomaGroup.position.set(0, 0.095, 0.045);
     this.bodyGroup.add(this.prosomaGroup);
+    this.pedipalps = prosomaBuilt.pedipalps;
 
-    const prosomaGeo = createLeafPlaceholderDisposeList(
-      this.geometriesToDispose,
-      new THREE.SphereGeometry(1, 18, 12)
-    );
-    const pPos = prosomaGeo.attributes.position;
-    const pUv = prosomaGeo.attributes.uv;
-    for (let i = 0; i < pPos.count; i++) {
-      const vx = pPos.getX(i);
-      const vy = pPos.getY(i);
-      const vz = pPos.getZ(i);
-      if (vy >= 0) {
-        pUv.setXY(i, 0.5 + vx * 0.46, 0.5 + vz * 0.46);
-      } else {
-        pUv.setXY(i, 0.04, 0.04);
-      }
-    }
-    pUv.needsUpdate = true;
-    const pMesh = new THREE.Mesh(prosomaGeo, this.prosomaMat);
-    pMesh.scale.set(0.102, 0.078, 0.11);
-    pMesh.castShadow = true;
-    this.prosomaGroup.add(pMesh);
-
-    [
-      { x: 0.032, y: 0.02, z: 0.098, r: 0.028 },
-      { x: 0.068, y: 0.022, z: 0.084, r: 0.016 },
-      { x: 0.06, y: 0.04, z: 0.04, r: 0.009 },
-      { x: 0.075, y: 0.042, z: -0.006, r: 0.013 }
-    ].forEach((e) => {
-      for (const side of [-1, 1]) {
-        const eye = new THREE.Mesh(
-          createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.SphereGeometry(e.r, 10, 10)),
-          this.eyeMat
-        );
-        eye.position.set(side * e.x, e.y, e.z);
-        this.prosomaGroup.add(eye);
-      }
-    });
-
-    this.pedipalps = [];
-    for (const side of [-1, 1]) {
-      const palp = new THREE.Group();
-      palp.position.set(side * 0.048, -0.014, 0.092);
-      const mesh = new THREE.Mesh(
-        createLeafPlaceholderDisposeList(this.geometriesToDispose, new THREE.CapsuleGeometry(0.011, 0.028, 4, 8)),
-        this.whiteTipMat
-      );
-      mesh.rotation.x = 0.65;
-      mesh.rotation.z = side * 0.35;
-      mesh.position.set(0, -0.012, 0.014);
-      palp.add(mesh);
-      this.prosomaGroup.add(palp);
-      this.pedipalps.push({ side, pivot: palp });
-    }
-
-    // Articulated Peacock Fan Abdomen hinged at rear of cephalothorax (-Z)
-    this.fanPivot = new THREE.Group();
-    this.fanPivot.rotation.order = 'YXZ';
+    // Watertight thick-beveled 3D Peacock abdominal fan + twin foldable 3D lateral flaps
+    const fanBuilt = buildSculptedPeacockFan(this.spiderMats, this.geometriesToDispose);
+    this.fanPivot = fanBuilt.fanPivot;
     this.fanPivot.position.set(0, 0.105, -0.055);
     this.bodyGroup.add(this.fanPivot);
+    this.fanFlaps = fanBuilt.fanFlaps;
 
-    const fanGeo = createLeafPlaceholderDisposeList(
-      this.geometriesToDispose,
-      createPlanarTopDomeGeometry(0.118, 0.082, 0.135)
+    // EXACTLY 8 fuzzy curved IK legs: Pair III elongated jet-black with velvety white paddle-brush tips!
+    const normLegAssets = createSpiderWalkingLegAssets(0.0095, { isSemaphore: false });
+    const semLegAssets = createSpiderWalkingLegAssets(0.0112, { isSemaphore: true });
+    this.geometriesToDispose.push(
+      normLegAssets.femurGeo,
+      normLegAssets.tibiaGeo,
+      normLegAssets.jointGeo,
+      normLegAssets.footGeo,
+      semLegAssets.femurGeo,
+      semLegAssets.tibiaGeo,
+      semLegAssets.jointGeo,
+      semLegAssets.footGeo
     );
-    const mainFan = new THREE.Mesh(fanGeo, this.fanMat);
-    mainFan.position.set(0, -0.018, -0.115);
-    mainFan.castShadow = true;
-    mainFan.receiveShadow = true;
-    this.fanPivot.add(mainFan);
-
-    // Foldable lateral iridescent blue abdominal flaps on left (-X) and right (+X) flanks
-    const flapGeo = createLeafPlaceholderDisposeList(
-      this.geometriesToDispose,
-      new THREE.CircleGeometry(1, 14, -Math.PI * 0.5, Math.PI)
-    );
-    this.fanFlaps = [];
-    for (const side of [-1, 1]) {
-      const fPivot = new THREE.Group();
-      fPivot.position.set(side * 0.102, 0.002, -0.115);
-      const flapMesh = new THREE.Mesh(flapGeo, this.fanFlapMat);
-      flapMesh.rotation.x = -Math.PI * 0.5;
-      if (side < 0) flapMesh.rotation.z = Math.PI;
-      flapMesh.scale.set(0.072, 0.11, 1);
-      fPivot.visible = false;
-      fPivot.add(flapMesh);
-      this.fanPivot.add(fPivot);
-      this.fanFlaps.push({ side, pivot: fPivot, mesh: flapMesh });
-    }
-
-    // EXACTLY 8 jointed IK legs: Pair III (index 2 -> legs[4], legs[5]) elongated, jet-black, white-tipped!
-    const pairSpecs = [
-      { zHip: 0.095, zRest: 0.2, xHip: 0.076, xRest: 0.21, poleZ: 0.62, lenMul: 0.95, thick: 0.0085, isL3: false },
-      { zHip: 0.055, zRest: 0.095, xHip: 0.088, xRest: 0.235, poleZ: 0.22, lenMul: 0.92, thick: 0.008, isL3: false },
-      { zHip: 0.012, zRest: -0.015, xHip: 0.088, xRest: 0.285, poleZ: -0.05, lenMul: 1.48, thick: 0.01, isL3: true },
-      { zHip: -0.032, zRest: -0.155, xHip: 0.078, xRest: 0.22, poleZ: -0.62, lenMul: 1.0, thick: 0.0085, isL3: false }
-    ];
 
     pairSpecs.forEach((ps) => {
       for (const side of [-1, 1]) {
@@ -2235,9 +1779,9 @@ export class MaratusRig {
           legMat: ps.isL3 ? this.leg3Mat : this.legMat,
           jointMat: ps.isL3 ? this.leg3Mat : this.bandMat,
           footMat: ps.isL3 ? this.whiteTipMat : this.bandMat,
-          thickness: ps.thick
+          thickness: ps.thick,
+          customGeometries: ps.isL3 ? semLegAssets : normLegAssets
         });
-        if (ps.isL3) leg.footTip.scale.setScalar(1.9);
         this.worldGroup.add(leg.group);
         this.legs.push(leg);
       }
@@ -2363,7 +1907,7 @@ export class MaratusRig {
       f.pivot.visible = d > 0.08;
       if (f.pivot.visible) {
         f.pivot.rotation.z = f.side * THREE.MathUtils.lerp(-1.2, 0.08, d);
-        f.mesh.scale.set(0.01 + 0.068 * d, 0.11, 1);
+        f.mesh.scale.set(0.15 + 0.85 * d, 1, 1);
       }
     });
 
@@ -2420,8 +1964,7 @@ export class MaratusRig {
 
   dispose(scene) {
     scene.remove(this.worldGroup);
-    this.fanTex.dispose();
-    this.prosomaTex.dispose();
+    this.spiderMats.dispose();
     this.geometriesToDispose.forEach((g) => g.dispose());
   }
 }
